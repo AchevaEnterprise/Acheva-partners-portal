@@ -1,0 +1,131 @@
+<div class="pt-page-head">
+  <div>
+    <h1>Team</h1>
+    <p>The people who run your organisation's console.</p>
+  </div>
+</div>
+
+@if (failed(); as problem) {
+  <div class="pt-card pt-empty">
+    <strong>Your team could not be loaded</strong>
+    <p>{{ problem }}</p>
+    <button type="button" class="pt-link" (click)="load()">Retry</button>
+  </div>
+} @else if (team(); as data) {
+  <div class="tm">
+    @if (isOwner()) {
+      <section class="pt-card tm__invite" aria-labelledby="tm-invite">
+        <h2 id="tm-invite" class="pt-section-title">Invite someone</h2>
+        <form class="tm__form" [formGroup]="form" (ngSubmit)="invite()" novalidate>
+          <label class="pt-field tm__email">
+            <span class="pt-field__label">Their email</span>
+            <input class="pt-input" type="email" formControlName="email" maxlength="254" autocomplete="off" />
+            @if (domains()) {
+              <span class="pt-hint">Your team uses {{ domains() }} addresses.</span>
+            }
+          </label>
+          <mat-checkbox formControlName="isOwner" class="tm__owner">As an owner</mat-checkbox>
+          <button type="submit" class="pt-btn" [disabled]="inviting() || full()">
+            {{ inviting() ? 'Sending…' : 'Send invite' }}
+          </button>
+        </form>
+        <p class="pt-hint">
+          {{ used() }} of {{ data.limit }} places used, counting invites not yet accepted.
+          @if (full()) {
+            Switch someone off or withdraw an invite to free a place.
+          }
+        </p>
+      </section>
+    }
+
+    <section class="pt-card tm__card" aria-labelledby="tm-members">
+      <h2 id="tm-members" class="pt-section-title tm__title">People ({{ data.members.length }})</h2>
+      <div class="pt-table-wrap">
+        <table class="pt-table pt-table--cards">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Role</th>
+              <th scope="col">Last signed in</th>
+              <th scope="col"><span class="tm__sr">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (member of data.members; track member.id) {
+              <tr [class.tm__off]="!member.isActive">
+                <td>
+                  {{ name(member) }}{{ member.id === myId() ? ' (you)' : '' }}
+                  <span class="pt-cell-sub">{{ member.email }}</span>
+                </td>
+                <td class="pt-aside">
+                  <span class="pt-chip" [class.pt-chip--brand]="member.isOwner && member.isActive" [class.pt-chip--tint]="!member.isOwner && member.isActive" [class.pt-chip--muted]="!member.isActive">
+                    {{ !member.isActive ? 'Switched off' : member.isOwner ? 'Owner' : 'Member' }}
+                  </span>
+                </td>
+                <td data-label="Last signed in">{{ member.lastSignInAt ? when(member.lastSignInAt) : 'Not yet' }}</td>
+                <td class="tm__cell-actions"><span class="tm__actions">
+                  @if (isOwner() && member.id !== myId()) {
+                    @if (member.isActive) {
+                      <button type="button" class="pt-link" [disabled]="busy() !== null" (click)="change(member, member.isOwner ? 'REVOKE_OWNER' : 'GRANT_OWNER')">
+                        {{ member.isOwner ? 'Make member' : 'Make owner' }}
+                      </button>
+                      <button type="button" class="pt-link" [disabled]="busy() !== null" (click)="change(member, 'DEACTIVATE')">Switch off</button>
+                    } @else {
+                      <button type="button" class="pt-link" [disabled]="busy() !== null || full()" (click)="change(member, 'REACTIVATE')">Switch on</button>
+                    }
+                  }
+                </span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="pt-card tm__card" aria-labelledby="tm-invites">
+      <h2 id="tm-invites" class="pt-section-title tm__title">Invites waiting ({{ data.invites.length }})</h2>
+      @if (data.invites.length) {
+        <div class="pt-table-wrap">
+          <table class="pt-table pt-table--cards">
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">As</th>
+                <th scope="col">Works until</th>
+                <th scope="col"><span class="tm__sr">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (invite of data.invites; track invite.id) {
+                <tr>
+                  <td>
+                    {{ invite.email }}
+                    @if (invite.sentAt) {
+                      <span class="pt-cell-sub">Sent {{ day(invite.sentAt) }}</span>
+                    }
+                  </td>
+                  <td class="pt-aside"><span class="pt-chip pt-chip--outline">{{ invite.isOwner ? 'Owner' : 'Member' }}</span></td>
+                  <td data-label="Works until">{{ day(invite.expiresAt) }}</td>
+                  <td class="tm__cell-actions"><span class="tm__actions">
+                    @if (isOwner()) {
+                      <button type="button" class="pt-link" [disabled]="busy() !== null" (click)="withdraw(invite)">
+                        {{ busy() === invite.id ? 'Withdrawing…' : 'Withdraw' }}
+                      </button>
+                    }
+                  </span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="pt-hint tm__none">No invites waiting.</p>
+      }
+    </section>
+  </div>
+} @else {
+  <div class="tm" aria-busy="true">
+    <app-skeleton height="140px" />
+    <app-skeleton height="220px" />
+  </div>
+}

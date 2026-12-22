@@ -1,0 +1,304 @@
+.shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100dvh;
+
+  &__sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    height: 100dvh;
+    padding: 24px 16px;
+    overflow: hidden;
+    background: #fff;
+    border-right: 1px solid #e5e7eb;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 8px;
+    color: #2793ff;
+    font-weight: 500;
+  }
+
+  &__logo { width: 36px; flex-shrink: 0; }
+
+  &__brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__org {
+    overflow: hidden;
+    color: #6b7280;
+    font-size: 0.75rem;
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  // The menu scrolls between the brand and the footer, so Sign out always
+  // sits at the bottom of the sidebar.
+  &__nav {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  &__footer {
+    flex-shrink: 0;
+    margin: 0 -16px -8px;
+    padding: 12px 16px 0;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    color: #374151;
+    font-size: 0.9rem;
+    text-decoration: none;
+
+    &:hover:not(.shell__item--active) { background: #d4e9ff; color: #000; }
+
+    &--active {
+      background: linear-gradient(180deg, #2793ff, #77bbff);
+      color: #fff;
+      font-weight: 500;
+    }
+  }
+
+  // Every button has a border (the user, 2026-12-09).
+  &__logout {
+    width: 100%;
+    padding: 9px 16px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #fff;
+    color: #374151;
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover { border-color: #2793ff; color: #2793ff; }
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__topbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 32px;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  &__where {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  &__partner {
+    overflow: hidden;
+    color: #1f2937;
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__me-text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  // The name and avatar open My profile (2026-12-08).
+  &__me {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px;
+    margin: -4px -8px;
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible { background: rgb(119 187 255 / 12%); }
+  }
+
+  &__avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #e8f3ff;
+    color: #12508f;
+    font-weight: 500;
+  }
+
+  &__name { font-size: 0.875rem; font-weight: 500; }
+  &__role { font-size: 0.75rem; color: #6b7280; }
+
+  &__content {
+    flex: 1;
+    min-width: 0;
+    padding: 32px;
+  }
+}
+
+/* ── Phone and tablet portrait (2026-11-30) ───────────────────────────────
+   The same shell with a class: no sidebar, and the main column becomes the
+   screen's height (top bar, the page scrolling on its own, the tabs). */
+.shell--phone {
+  display: block;
+  min-height: 0;
+  background: #f5f7fa;
+
+  .shell__main {
+    height: 100dvh;
+  }
+
+  .shell__content {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.mbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: env(safe-area-inset-top) 8px 0 16px;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+
+  &__back {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -12px;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #1f2937;
+    cursor: pointer;
+
+    svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  &__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: #1f2937;
+    font-size: 1.125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.tabs {
+  display: flex;
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 4%);
+
+  &__tab {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    border: none;
+    background: none;
+    color: #6b7280;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &--on {
+      color: #2793ff;
+
+
+      .tabs__pill { background: rgb(119 187 255 / 22%); }
+      .tabs__label { font-weight: 500; }
+    }
+  }
+
+  &__pill {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 30px;
+    border-radius: 999px;
+  }
+
+  // One SVG, tinted by the tab's colour: grey, or brand blue when on.
+  &__icon {
+    width: 22px;
+    height: 22px;
+    background: currentcolor;
+    mask: var(--icon) center / contain no-repeat;
+  }
+
+  &__avatar {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #e8f3ff;
+    color: #12508f;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  &__label { font-size: 0.75rem; }
+}
+
+.tabs__pill { position: relative; }
+
+.mbar .pt-chip { margin-right: 8px; }

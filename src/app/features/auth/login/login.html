@@ -1,0 +1,91 @@
+<div class="login-shell">
+  <section class="login-banner" aria-hidden="true">
+    <div class="login-banner__logo">
+      <img src="icons/logos/acheva-letter.svg" alt="" class="login-banner__mark" />
+      <img src="icons/logos/company-name-logo.svg" alt="" class="login-banner__name" />
+    </div>
+
+    <div class="login-banner__art">
+      <img src="images/auth/create-banner.png" alt="" class="login-banner__img" />
+      <img src="icons/auth/table-clock.svg" alt="" class="login-banner__float login-banner__float--clock" />
+      <img src="icons/auth/automate.svg" alt="" class="login-banner__float login-banner__float--automate" />
+      <img src="icons/auth/mobility-info.svg" alt="" class="login-banner__float login-banner__float--mobility" />
+    </div>
+
+    <h2 class="login-banner__title acva-heading-4 fw-400">Your brand, your universities</h2>
+    <p class="login-banner__tagline acva-para-1">
+      Set your logo and colours, choose what each university uses, and run your team — on Acheva.
+    </p>
+  </section>
+
+  @if (codeStep(); as held) {
+    <div class="login-form login-form--code">
+      <div class="login-form__logo-md">
+        <img src="icons/logos/acheva-letter.svg" alt="Acheva" />
+        <img src="icons/logos/company-name-logo.svg" alt="" />
+      </div>
+      <app-device-code-step
+        [held]="held"
+        [busy]="checkingCode()"
+        [error]="codeError()"
+        (submitCode)="submitCode($event)"
+        (resend)="resendCode()"
+        (back)="leaveCodeStep()"
+      />
+    </div>
+  } @else {
+    <form class="login-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="login-form__logo-md">
+        <img src="icons/logos/acheva-letter.svg" alt="Acheva" />
+        <img src="icons/logos/company-name-logo.svg" alt="" />
+      </div>
+
+      <div class="login-form__head">
+        <p class="acva-para-1 text-neutral-500 m-0">Welcome back</p>
+        <h1 class="acva-heading-3 fw-500 m-0">Partner sign in</h1>
+        <p class="acva-para-1 text-neutral-500 m-0">For the teams that offer Acheva under their own brand</p>
+      </div>
+
+      @if (notice(); as message) {
+        <p class="login-notice" role="status">{{ message }}</p>
+      }
+
+      <label class="login-field">
+        <span class="login-field__label">Email</span>
+        <span class="login-field__control" [class.login-field__control--error]="showError('email')">
+          <img src="icons/general/email-icon.svg" alt="" class="login-field__icon" />
+          <input type="email" formControlName="email" placeholder="you@yourcompany.com" autocomplete="username" />
+        </span>
+      </label>
+
+      <label class="login-field">
+        <span class="login-field__label">Password</span>
+        <span class="login-field__control" [class.login-field__control--error]="showError('password')">
+          <img src="icons/general/lock-icon.svg" alt="" class="login-field__icon" />
+          <input
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+          />
+          <button
+            type="button"
+            class="login-field__eye"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+          >
+            <app-eye-icon [open]="showPassword()" />
+          </button>
+        </span>
+      </label>
+
+      <a class="login-form__forgot" routerLink="/forgot-password">Forgot password?</a>
+
+      <button type="submit" class="login-form__submit" [disabled]="loading()">
+        {{ loading() ? 'Signing in…' : 'Sign in' }}
+      </button>
+
+      <p class="register-hint">Accounts are by invitation from your organisation's owners.</p>
+    </form>
+  }
+</div>

@@ -1,0 +1,224 @@
+<div class="pt-page-head">
+  <div>
+    <h1>Branding</h1>
+    <p>How your universities' portals look: your names, colours, logos and links.</p>
+  </div>
+</div>
+
+@if (failed(); as problem) {
+  <div class="pt-card pt-empty">
+    <strong>Your brand could not be loaded</strong>
+    <p>{{ problem }}</p>
+    <button type="button" class="pt-link" (click)="load()">Retry</button>
+  </div>
+} @else if (saved(); as brand) {
+  @if (!isOwner()) {
+    <div class="pt-banner br__banner" role="note">
+      <p>Only an owner of your organisation can change the brand. You can see it here.</p>
+    </div>
+  }
+  @if (stale()) {
+    <div class="pt-banner br__banner" role="alert">
+      <p>Someone changed the brand after you opened this page. Reload it to see their changes, then make yours again.</p>
+      <button type="button" class="pt-link" (click)="load()">Reload</button>
+    </div>
+  }
+
+  <div class="br">
+    <form class="br__form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <section class="pt-card br__section" aria-labelledby="br-names">
+        <h2 id="br-names" class="pt-section-title">Names</h2>
+        <div class="br__row">
+          <label class="pt-field">
+            <span class="pt-field__label">Brand name</span>
+            <input class="pt-input" type="text" formControlName="name" maxlength="60" autocomplete="organization" />
+            @if (showError('name')) {
+              <span class="pt-hint br__error">Give a name of 2 to 60 characters.</span>
+            } @else {
+              <span class="pt-hint">What students and staff read: page titles, emails, documents.</span>
+            }
+          </label>
+          <label class="pt-field">
+            <span class="pt-field__label">Short name</span>
+            <input class="pt-input" type="text" formControlName="shortName" maxlength="24" />
+            @if (showError('shortName')) {
+              <span class="pt-hint br__error">Give a short name of 2 to 24 characters.</span>
+            } @else {
+              <span class="pt-hint">Under the icon on a phone's home screen.</span>
+            }
+          </label>
+        </div>
+      </section>
+
+      <section class="pt-card br__section" aria-labelledby="br-colours">
+        <h2 id="br-colours" class="pt-section-title">Colours</h2>
+        <div class="br__row">
+          @for (field of ['primary', 'secondary']; track field) {
+            <div class="pt-field">
+              <span class="pt-field__label" [id]="'br-' + field">{{ field === 'primary' ? 'Main colour' : 'Second colour' }}</span>
+              <span class="br__colour">
+                <input
+                  type="color"
+                  class="br__swatch"
+                  [value]="field === 'primary' ? primary() : secondary()"
+                  [disabled]="!isOwner()"
+                  [attr.aria-labelledby]="'br-' + field"
+                  (input)="pickColour($any(field), $event)"
+                />
+                <input
+                  class="pt-input br__hex"
+                  type="text"
+                  [formControlName]="field"
+                  maxlength="7"
+                  spellcheck="false"
+                  autocomplete="off"
+                  [attr.aria-labelledby]="'br-' + field"
+                />
+              </span>
+              <span class="pt-hint">
+                {{ field === 'primary' ? 'Buttons, links and the menu. White text sits on it.' : 'Soft highlights behind dark text.' }}
+              </span>
+            </div>
+          }
+        </div>
+
+        @if (fieldError(); as problem) {
+          <div class="br__verdict br__verdict--error" role="alert">
+            <p>{{ problem.message }}</p>
+            @if (problem.suggestion && isOwner()) {
+              <button type="button" class="pt-link" (click)="useFieldSuggestion()">Use {{ problem.suggestion }}</button>
+            }
+          </div>
+        }
+        @for (verdict of verdicts(); track verdict.message) {
+          <div class="br__verdict" [class.br__verdict--error]="verdict.level === 'ERROR'" [attr.role]="verdict.level === 'ERROR' ? 'alert' : null">
+            <p>
+              <span class="br__verdict-level">{{ verdict.level === 'ERROR' ? 'Cannot be used' : 'Check' }}</span>
+              {{ verdict.message }}
+            </p>
+            @if (verdict.suggestion && isOwner()) {
+              <button type="button" class="pt-link" (click)="useSuggestion(verdict)">Use {{ verdict.suggestion }}</button>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="pt-card br__section" aria-labelledby="br-links">
+        <h2 id="br-links" class="pt-section-title">Support and legal</h2>
+        <p class="pt-hint br__intro">Your clients reach you here. Your portals link to your own terms and privacy policy.</p>
+        <div class="br__row">
+          <label class="pt-field">
+            <span class="pt-field__label">Support email</span>
+            <input class="pt-input" type="email" formControlName="supportEmail" maxlength="254" autocomplete="email" placeholder="support@yourcompany.com" />
+            @if (showError('supportEmail')) {
+              <span class="pt-hint br__error">Enter a working email address, or leave it empty.</span>
+            }
+          </label>
+          <label class="pt-field">
+            <span class="pt-field__label">Website</span>
+            <input class="pt-input" type="url" formControlName="websiteUrl" maxlength="500" placeholder="https://yourcompany.com" />
+            @if (showError('websiteUrl')) {
+              <span class="pt-hint br__error">Use a full https:// address, or leave it empty.</span>
+            }
+          </label>
+          <label class="pt-field">
+            <span class="pt-field__label">Terms of use</span>
+            <input class="pt-input" type="url" formControlName="termsUrl" maxlength="500" placeholder="https://yourcompany.com/terms" />
+            @if (showError('termsUrl')) {
+              <span class="pt-hint br__error">Use a full https:// address, or leave it empty.</span>
+            }
+          </label>
+          <label class="pt-field">
+            <span class="pt-field__label">Privacy policy</span>
+            <input class="pt-input" type="url" formControlName="privacyUrl" maxlength="500" placeholder="https://yourcompany.com/privacy" />
+            @if (showError('privacyUrl')) {
+              <span class="pt-hint br__error">Use a full https:// address, or leave it empty.</span>
+            }
+          </label>
+        </div>
+      </section>
+
+      @if (isOwner()) {
+        <div class="br__actions" [class.br__actions--on]="dirty()">
+          <span class="pt-hint">
+            @if (dirty()) {
+              You have changes that are not saved.
+            } @else if (brand.updatedAt) {
+              Last saved {{ when(brand.updatedAt) }}.
+            } @else {
+              Not saved yet: your portals show Acheva's defaults.
+            }
+          </span>
+          <span class="br__buttons">
+            @if (dirty()) {
+              <button type="button" class="pt-btn pt-btn--outline" [disabled]="saving()" (click)="discard()">Discard</button>
+            }
+            <button type="submit" class="pt-btn" [disabled]="!dirty() || saving() || refusedColour() || stale()">
+              {{ saving() ? 'Saving…' : 'Save brand' }}
+            </button>
+          </span>
+        </div>
+      }
+    </form>
+
+    <aside class="br__side">
+      <section class="pt-card br__section" aria-labelledby="br-preview">
+        <h2 id="br-preview" class="pt-section-title">Preview</h2>
+        <app-brand-preview
+          [vars]="vars()"
+          [name]="form.controls.name.value"
+          [shortName]="form.controls.shortName.value"
+          [logo]="imageUrl(slots[0])"
+          [logoOnDark]="imageUrl(slots[1])"
+          [icon]="imageUrl(slots[2])"
+        />
+      </section>
+
+      <section class="pt-card br__section" aria-labelledby="br-images">
+        <h2 id="br-images" class="pt-section-title">Logos and icon</h2>
+        <p class="pt-hint br__intro">Each picture is redrawn as a clean PNG when it is uploaded: nothing else in the file is kept.</p>
+        <ul class="br__images">
+          @for (slot of slots; track slot.asset) {
+            <li class="br__image">
+              <div class="br__thumb" [class.br__thumb--dark]="slot.dark">
+                @if (imageUrl(slot); as src) {
+                  <img [src]="src" [alt]="slot.label" />
+                } @else {
+                  <span class="br__none">None yet</span>
+                }
+              </div>
+              <div class="br__image-text">
+                <span class="br__image-label">{{ slot.label }}</span>
+                <span class="pt-hint">{{ slot.hint }}</span>
+                @if (image(slot); as stored) {
+                  <span class="pt-hint">{{ stored.width }} × {{ stored.height }} · {{ bytes(stored.bytes) }}</span>
+                } @else {
+                  <span class="pt-hint">{{ rule(slot) }}</span>
+                }
+                @if (isOwner()) {
+                  <span class="br__image-actions">
+                    <input #file type="file" class="br__file" accept="image/png,image/jpeg,image/webp" (change)="pickFile(slot, file)" />
+                    <button type="button" class="pt-link" [disabled]="busyImage() !== null" (click)="file.click()">
+                      {{ busyImage() === slot.asset ? 'Working…' : image(slot) ? 'Replace' : 'Upload' }}
+                    </button>
+                    @if (image(slot)) {
+                      <button type="button" class="pt-link" [disabled]="busyImage() !== null" (click)="removeImage(slot)">Remove</button>
+                    }
+                  </span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    </aside>
+  </div>
+} @else {
+  <div class="br" aria-busy="true">
+    <div class="br__form">
+      <app-skeleton height="160px" />
+      <app-skeleton height="200px" />
+    </div>
+    <div class="br__side"><app-skeleton height="360px" /></div>
+  </div>
+}

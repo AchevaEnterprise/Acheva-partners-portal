@@ -1,0 +1,31 @@
+@use '@angular/material' as mat;
+
+:root {
+  // Dark surface + white text is the standard, readable snackbar. A white
+  // container (the old value) left the default light label text unreadable.
+  @include mat.snack-bar-overrides(
+    (
+      container-color: #1f2937,
+      supporting-text-color: #ffffff,
+      button-color: #77bbff,
+      container-shape: 10px,
+    )
+  );
+}
+
+.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+  overflow: hidden;
+  max-width: 520px !important;
+}
+
+// An error toast keeps the dark bar and carries an error-red edge, so it
+// reads apart from a confirmation at a glance (ToastService.error).
+.mat-mdc-snack-bar-container.pt-toast-error .mdc-snackbar__surface {
+  border-left: 4px solid #d8315b;
+}
+
+// Every button has a border (the user, 2026-12-09), the toast's own too.
+.mat-mdc-snack-bar-container .mat-mdc-snack-bar-action {
+  border: 1px solid rgb(119 187 255 / 70%);
+  border-radius: 8px;
+}

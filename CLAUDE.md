@@ -1,0 +1,203 @@
+# acheva-partner-WEB-UI — the partner console
+
+Angular 20 · standalone · zoneless · signals · OnPush · Angular Material 20 ·
+Tailwind 4 · npm (never pnpm)
+
+```
+npm start                 # dev server → http://localhost:4500 (writes the payload key first)
+npm run build             # production build; prebuild writes the key and checks the CSP
+npm run serve:dist -- --port 4501 --api http://localhost:3000   # the build, with vercel.json's headers
+npm run typecheck
+```
+
+API base URL: `src/environments/environment.ts` → `http://localhost:3000`;
+production in `environment.production.ts`, which **must match the API origin
+in `vercel.json`'s Content-Security-Policy** (`check-csp.mjs` refuses a
+build otherwise).
+
+## What it is (the user, 2026-12-21)
+
+White-label, Level 1: resellers ("partners") sell Acheva to universities as
+their own. This console is where a **partner's team** runs their side:
+
+| Page | What it does |
+|---|---|
+| `/dashboard` | The partner's standing ("Getting ready" while Acheva sets it up), universities, team, recent activity |
+| `/branding` | Name, colours, logos and icon, support email, terms and privacy links, with a live preview |
+| `/universities`, `/universities/:id` | Each university and its feature switches, inside what Acheva allows |
+| `/team` | Members and invites (owners invite, withdraw and switch people off) |
+| `/activity` | The partner's audit trail, including anything Acheva did for them. Its lines name the partner in the third person ("Acheva gave Brightpath …"), never "you": Acheva's admin page shows the same lines (`audit-wording.ts` in the API) |
+| `/account` | The member's details, password and Devices |
+| `/login`, `/register` | Sign-in (with the new-device code) and joining from an invite |
+| `/forgot-password`, `/reset-password` | A reset link by email, and choosing a new password from it (2026-12-22) |
+
+The user asked for **another repo** "because the features there can grow
+geometrically", which supersedes the design doc's "same admin app" (§5 of
+`acheva-nestjs/docs/technical-design/white-label.md`). Acheva's side
+(creating partners, their ceiling, domains, universities, pausing them) is
+the admin console's **Partners** page (`acheva-admin-WEB-UI`,
+`features/partners/`), on the API's `/partners/admin…` routes.
+
+**The rules every page follows**: the root `CLAUDE.md` (brand blue only,
+`fw-500` at most, every button bordered with 14 px / 400 labels, every
+dropdown a `mat-select`, every money box `appMoneyInput`). A partner's OWN
+colours appear only inside `app-brand-preview`.
+
+## The API it talks to
+
+`acheva-nestjs/src/partners/`. Accounts are `AccountType.PARTNER` in the
+`partnerusers` collection; sign-in is `/auth/partners/login|register|invite|
+refresh-token|me`, logout the shared `/auth/logout`.
+
+- **`/partners/me…` never takes a partner id.** The partner is the caller's,
+  read from the database on every request (`AuthGuard.applyLivePartner`), so
+  there is no id in any path to swap. A university, member or invite that is
+  not the caller's partner's answers 404.
+- **Owners write, members read.** The owner flag is re-read per request;
+  what the browser stores only decides what the pages offer.
+- **A paused partner (`SUSPENDED`) is out at once**: an open session gets
+  401 `PARTNER_SUSPENDED` on its next request, sign-in 403. Both carry
+  Acheva's reason as the admin typed it ("…Acheva's reason: Invoice 7 is
+  overdue. Write to Acheva for help."); the console signs out and shows it.
+- Brand images are served publicly from `/branding/assets/:slug/:asset`
+  (exempt from payload encryption), so the apps and emails can show them
+  before anyone signs in.
+
+## Security — build as if someone is always trying
+
+The user, 2026-12-21: "build with the fact that people are and will always
+be trying to hack us." Each item below is checked by the harness.
+
+- **The token goes to the API and nowhere else.** `isApiUrl` (`core/api-url.ts`)
+  is a prefix match on the API's origin followed by `/`, so a look-alike
+  host never qualifies. `auth.interceptor` adds the token only there;
+  `payload.interceptor` seals only there.
+- **Bodies are sealed** (AES-256-GCM, `X-Acheva-Payload: v1`) like every
+  app. The key comes from `ACHEVA_PAYLOAD_KEY` (`.env` locally, Vercel's
+  environment when deployed); `scripts/payload-key.mjs` writes the
+  git-ignored `src/environments/payload-key.ts` before start, build and
+  test. A Vercel build without it fails on purpose. **It ships to the
+  browser**: tamper-resistance and log hygiene, not secrecy beyond TLS.
+- **An invite's token is in the URL fragment** (`#token=…&email=…`), which no
+  server receives. `/register` reads it, clears it from the address at once,
+  keeps it in memory only, and looks the invite up with a POST.
+- **A password reset works the same way.** `/forgot-password` repeats the
+  API's one answer whether or not the address has an account, so the page
+  never confirms who does. The emailed link carries its token in the
+  fragment; `/reset-password` clears it from the address, keeps it in
+  memory, checks the link first (`POST
+  /auth/partners/reset-password/check`: used, expired or replaced by a
+  newer one each read differently) and holds the new password to the
+  console's rules. The link works for 30 minutes, once, and only the
+  newest; 3 an hour. A reset ends every session of the account, so the
+  page sends them to sign in afresh.
+- **The session**:
+  - 30 minutes without a click or a key signs the console out
+    (`IDLE_LIMIT_MS`, shared by every tab through `acheva-partner-active-at`).
+  - Signing out clears this browser first, then tells the API, and every
+    other tab follows (the storage event). The device key is kept
+    (`clearStorageKeepingDevice`), so a remembered browser stays known.
+  - A 401 renews once (one renewal at a time); a refused renewal signs out.
+    Auth steps pass straight through (`NO_RETRY`), so a refused refresh
+    never waits on itself.
+  - A 403 on `/partners/me…` re-reads the account: the owner flag or the
+    status may have changed under the page.
+  - Tokens live in `localStorage`. That is a known trade: the CSP and
+    Trusted Types below are what keep script out of the page.
+- **The new-device code**, as in every app (`core/security/device-sign-in.ts`):
+  a browser the account has not seen gets an emailed code; Devices on
+  `/account` lists and removes browsers, and Remove signs one out on its
+  next request.
+- **What may be typed**: `core/security/input-policy.ts` is copy six of the
+  API's rule (the API, staff, student, management, admin, partner: **change
+  one, change all six**). `installInputGuard()` drops refused characters as
+  they are typed. Brand colours are exactly `#RRGGBB` (`core/brand-colours.ts`,
+  a hand-kept copy of the API's), because they are written into every
+  app's CSS. Links are `https://` only.
+- **Ids are checked before they go in a path** (a 24-hex ObjectId), so a
+  crafted route never reaches the API as a path segment.
+- **Uploads**: PNG, JPEG or WebP, 2 MB, the icon square, checked here for a
+  quick answer and again by the API, which reads the bytes.
+- **Two owners editing the brand at once**: each save carries the version it
+  was made from; a stale one is refused (409) and the page offers Reload.
+- **Headers** (`vercel.json`, every response):
+  - `Content-Security-Policy`: `default-src 'none'`, `script-src 'self'`
+    alone (no inline script, no eval), `connect-src` and `img-src` naming
+    the API, `frame-ancestors 'none'`, `form-action 'none'`,
+    `object-src 'none'`, `base-uri 'self'`, and **Trusted Types**
+    (`require-trusted-types-for 'script'`, policies `angular`,
+    `angular#bundler`, `angular#components`);
+  - HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+    COOP and CORP same-origin, a Permissions-Policy that turns everything off;
+  - `Cache-Control: no-store` on pages; long-lived on hashed assets.
+  `scripts/check-csp.mjs` (prebuild) fails the build if any of these is
+  weakened or the API origin is missing.
+- **Nothing outside the console and the API is ever contacted.** Fonts are
+  self-hosted (`@fontsource-variable/rubik`); there is no analytics, CDN
+  or third-party script. `robots.txt` and `noindex` keep it out of search.
+
+## Testing
+
+The browser harness lives in the staff repo with the others:
+
+```
+cd ../Acheva-WEB-UI
+PC_API=http://localhost:3100 PC_API_LOG=<that API's log> \
+PC_APP=http://localhost:4500 npm run test:partner-console-ui
+```
+
+- 148 checks (151 with the production-policy pass below). It refuses
+  `:3000` and any database without "e2e" or "test" in its name. The API needs `EMAIL_DELIVERY=log` (invite links and codes
+  are read from its log), `STORAGE_DRIVER=local` and `DEVICE_CHECK=off`.
+- It lends the newest university of the test database to a partner it
+  creates, and gives it back with its features as they were.
+- It covers: bad invites; joining (token cleared, never stored); branding
+  (markup dropped, a poor colour refused, `https` only, uploads served from
+  the API, bad files refused, two tabs → 409 and Reload); feature switches
+  (named, locked, the cascade dialog, saved in the database); another
+  partner's university; the team; a member read-only with a forged owner
+  flag put right and the API refusing; switching a member off ending their
+  session; activity filters; phones (no sideways scroll, tap targets,
+  More, the back arrow); the account page; sign-out across tabs; the idle
+  sign-out; pausing the partner; forgot password (the emailed link, the
+  new password signing in and the old one refused, a phone, an incomplete
+  link); and where every request went (only the console and the API; the
+  token only to the API; no referer).
+- **The production policy**: `npm run build`, then
+  `npm run serve:dist -- --port 4501 --api http://localhost:3000` here,
+  and add `PC_CSP_APP=http://localhost:4501` to the harness. Every page is
+  then opened under the CSP and Trusted Types (the signed-out forgot and
+  reset pages too), and any violation fails the run. `serve-dist.mjs`
+  swaps the production API origin for the one given
+  (in the scripts and the CSP) and drops `upgrade-insecure-requests`;
+  it listens on 127.0.0.1 and serves GET and HEAD only.
+- Screenshots go to `Acheva-WEB-UI/screenshots/partner-console/`.
+
+API checks: `npm run test:partners` in `acheva-nestjs`.
+
+## Conventions
+
+- Selector prefix `app-`; one file per component where the template is
+  short (`features/*/*.ts` with inline template and styles), split into
+  `.html` / `.scss` once it grows (branding, team).
+- Material quirks met here:
+  - in zoneless mode a new dialog's interpolated text renders one tick
+    after it opens: tests wait for the text, never for the dialog alone;
+  - `mat-slide-toggle` takes `[aria-labelledby]` as an input; the
+    `[attr.…]` form leaves the switch unnamed;
+  - the M3 theme's generated primary shade and its tinted neutrals read as
+    navy, so switches and checkboxes are overridden to brand blue and plain
+    grey in `public/styles/components/_toggle.scss`;
+  - `[formControlName]="x"` (a property binding) writes no attribute, so
+    tests find such inputs by class.
+- **A new global partial under `public/styles/components/` is not served by
+  a running dev server until `src/styles.scss` is touched.**
+- The design doc is `acheva-nestjs/docs/technical-design/white-label.md`.
+
+## Not built yet
+
+- Theming the other apps with the partner's brand, the partner's domains and
+  email, support and escalation to Acheva, payments and billing, and the
+  rest of offboarding (emails to everyone, the 90-day deletion).
+- A university's feature switches are enforced since 2026-12-22, by the API
+  and the staff, student and management apps; see the root `CLAUDE.md`.

@@ -1,0 +1,500 @@
+@use '../public/styles/abstracts/index' as *;
+@use '../public/styles/components/index' as *;
+@use 'tailwindcss';
+@use '@angular/material' as mat;
+@use '../public/styles/acheva-mat-theme' as acheva-mat-theme;
+
+// Reset Tailwind's border-style to avoid conflicts with Angular Material
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-style: none; /* Neutralize Tailwind's border-style: solid */
+  }
+}
+
+*,
+*::before,
+*::after {
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+
+  @include mat.theme(
+    (
+      color: (
+        theme-type: light,
+        primary: acheva-mat-theme.$primary-palette,
+        tertiary: acheva-mat-theme.$tertiary-palette,
+      ),
+      // With a fallback: without one, a select whose font has not loaded
+      // drew in the browser's serif (2026-12-09).
+      typography: (
+        plain-family: ('Rubik Variable', Rubik, sans-serif),
+        brand-family: ('Rubik Variable', Rubik, sans-serif),
+      ),
+      density: -3,
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  cursor: auto !important;
+  // Served from this site (@fontsource-variable/rubik): no third-party
+  // stylesheet or font is allowed by the console's Content-Security-Policy.
+  font-family: 'Rubik Variable', Rubik, sans-serif;
+  font-optical-sizing: auto;
+  font-style: normal;
+}
+
+[role='button'] {
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #7bf;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #2793ff;
+}
+
+// /* For Firefox */
+
+* {
+  scrollbar-width: thin; /* "auto" | "thin" | "none" */
+  scrollbar-color: #7bf #f1f1f1; /* thumb color | track color */
+}
+
+.no-select {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+.cdk-overlay-container {
+  z-index: 9999 !important;
+}
+
+/* ── Partner console shared UI (pt- classes, copied from the management
+   portal's mg- ones) ─────────────────────────────────────────
+   Brand blue (#2793FF, #77BBFF and tints) only; nothing heavier than 500.
+   ─────────────────────────────────────────────────────────────────────── */
+
+body { background: #f5f7fa; color: #1f2937; }
+
+.pt-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+
+  h1 { margin: 0 0 4px; font-size: 1.5rem; font-weight: 500; }
+  p { margin: 0; color: #6b7280; font-size: 0.875rem; }
+}
+
+.pt-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
+  padding: 24px;
+}
+
+.pt-section-title { margin: 0 0 16px; font-size: 1rem; font-weight: 500; }
+
+.pt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid #2793ff;
+  background: #2793ff;
+  color: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) { background: #1a7fe6; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  &--outline {
+    background: #fff;
+    color: #2793ff;
+    &:hover:not(:disabled) { background: rgb(119 187 255 / 12%); }
+  }
+
+  // A step that cannot be taken back (switch someone off, withdraw an
+  // invite): outlined in the error red the staff app already uses, never filled.
+  &--danger {
+    background: #fff;
+    border-color: #d8315b;
+    color: #d8315b;
+    &:hover:not(:disabled) { background: rgb(216 49 91 / 8%); }
+  }
+
+}
+
+.pt-link {
+  border: 1px solid #2793ff;
+  background: #fff;
+  padding: 6px 12px;
+  color: #2793ff;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  cursor: pointer;
+  text-decoration: none;
+  border-radius: 8px;
+
+  &:hover { text-decoration: underline; }
+}
+
+.pt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &__label { font-size: 0.8125rem; color: #4b5563; font-weight: 500; }
+
+  // A dropdown is a Material select, the same box every Acheva app uses.
+  &--select mat-form-field { width: 100%; }
+}
+
+.pt-input,
+.pt-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db !important;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  color: #1f2937;
+
+  &:focus { outline: 2px solid rgb(39 147 255 / 35%); border-color: #2793ff !important; }
+}
+
+.pt-textarea { resize: vertical; min-height: 96px; }
+
+.pt-hint { margin: 0; font-size: 0.8125rem; color: #6b7280; }
+
+.pt-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+
+  h2 { margin: 0; font-size: 1.125rem; font-weight: 500; }
+  p { margin: 0; color: #4b5563; font-size: 0.875rem; line-height: 1.5; }
+
+  &__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+}
+
+.pt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  border: 1px solid transparent;
+
+  &--brand { background: #2793ff; color: #fff; }
+  &--tint { background: rgb(119 187 255 / 22%); color: #12508f; }
+  &--outline { border-color: #77bbff; color: #2793ff; background: #fff; }
+  &--muted { background: #f3f4f6; color: #6b7280; }
+}
+
+.pt-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.pt-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover { border-color: #77bbff; }
+
+  &__count {
+    min-width: 20px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: #6b7280;
+    font-size: 0.6875rem;
+    text-align: center;
+  }
+
+  &--on {
+    background: #2793ff;
+    border-color: #2793ff;
+    color: #fff;
+    .pt-tab__count { background: rgb(255 255 255 / 22%); color: #fff; }
+  }
+}
+
+.pt-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pt-table-wrap { overflow-x: auto; }
+
+.pt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+
+  th {
+    text-align: left;
+    padding: 12px 16px;
+    background: #f3f4f6;
+    color: #6b7280;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #f3f4f6;
+    color: #1f2937;
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  &--rows tbody tr { cursor: pointer; }
+  &--rows tbody tr:hover td { background: rgb(119 187 255 / 8%); }
+}
+
+.pt-cell-sub { display: block; margin-top: 2px; color: #6b7280; font-size: 0.75rem; }
+
+.pt-empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: #6b7280;
+  font-size: 0.875rem;
+
+  strong { display: block; margin-bottom: 4px; color: #1f2937; font-weight: 500; }
+}
+
+.pt-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 0.8125rem;
+  color: #6b7280;
+
+  &__buttons { display: flex; gap: 8px; }
+}
+
+.pt-banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgb(119 187 255 / 16%);
+  border: 1px solid rgb(119 187 255 / 60%);
+  color: #12508f;
+  font-size: 0.875rem;
+  line-height: 1.5;
+
+  p { margin: 0; }
+}
+
+.pt-dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 20px;
+  margin: 0;
+  font-size: 0.875rem;
+
+  dt { color: #6b7280; }
+  // A long email or domain wraps instead of running past the card on a phone.
+  dd { margin: 0; color: #1f2937; min-width: 0; overflow-wrap: anywhere; }
+}
+
+/* ── Phone and tablet portrait (2026-11-30) ──────────────────────────────
+   Matches MOBILE_QUERY in core/services/viewport.ts.
+   ─────────────────────────────────────────────────────────────────────── */
+@media (width <= 999px) {
+  // The top bar names the page. A heading that names WHICH one (a sheet,
+  // a set) is kept with .pt-keep, at a phone size.
+  .pt-page-head h1:not(.pt-keep) {
+    display: none;
+  }
+
+  .pt-page-head h1.pt-keep {
+    font-size: 1.1875rem;
+  }
+
+  .pt-page-head {
+    margin-bottom: 16px;
+  }
+
+  // A thumb, not a cursor.
+  .pt-btn {
+    min-height: 44px;
+  }
+
+  .pt-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  // The tabs are one strip that scrolls sideways.
+  .pt-tabs {
+    flex-wrap: nowrap;
+    margin-right: -16px;
+    padding-right: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .pt-tab {
+    flex: 0 0 auto;
+    min-height: 40px;
+  }
+
+  .pt-card {
+    padding: 16px;
+  }
+
+  // Rows that open something (and `pt-table--cards` tables) become cards:
+  // the first cell is the title, `pt-aside` (a status) sits beside it, and
+  // cells with a `data-label` read "Students 54" on one line.
+  .pt-table-wrap:has(.pt-table--rows, .pt-table--cards) {
+    overflow: visible;
+  }
+
+  .pt-table--rows,
+  .pt-table--cards {
+    display: block;
+
+    thead {
+      display: none;
+    }
+
+    tbody {
+      display: block;
+    }
+
+    tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      margin-bottom: 8px;
+      padding: 12px 16px;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    tbody td {
+      display: block;
+      flex: 1 1 100%;
+      padding: 0;
+      border: 0;
+    }
+
+    // A tap leaves :hover behind on a phone; the card shows no hover.
+    tbody td,
+    tbody tr:hover td {
+      background: transparent;
+    }
+
+    tbody td.check {
+      flex: 0 0 auto;
+      width: auto;
+      order: -2;
+    }
+
+    tbody td:first-child:not(.check),
+    tbody td.check + td {
+      flex: 1 1 0;
+      order: -1;
+      font-weight: 500;
+    }
+
+    tbody td.pt-aside {
+      flex: 0 0 auto;
+      order: -1;
+    }
+
+    tbody td[data-label] {
+      flex: 0 0 auto;
+      color: #4b5563;
+    }
+
+    tbody td[data-label]::before {
+      content: attr(data-label) ' ';
+      color: #9ca3af;
+    }
+  }
+
+  // iOS zooms into any field set below 16 px.
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+// The phone's Account sheet: rounded top, edge to edge.
+.account-sheet-panel.mat-bottom-sheet-container {
+  min-width: 100vw;
+  padding: 0;
+  border-radius: 20px 20px 0 0;
+}

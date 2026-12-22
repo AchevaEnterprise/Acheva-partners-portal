@@ -1,0 +1,87 @@
+<div class="shell" [class.shell--phone]="isMobile()">
+  @if (!isMobile()) {
+    <aside class="shell__sidebar">
+      <div class="shell__brand">
+        <img src="icons/logos/acheva-letter.svg" alt="" class="shell__logo" />
+        <span class="shell__brand-text">
+          <span>Partners</span>
+          <span class="shell__org" [title]="auth.partnerName()">{{ auth.partnerName() }}</span>
+        </span>
+      </div>
+
+      <nav class="shell__nav" aria-label="Main">
+        @for (item of nav; track item.route) {
+          <a class="shell__item" [routerLink]="item.route" routerLinkActive="shell__item--active" #rla="routerLinkActive">
+            <img [src]="rla.isActive ? item.activeIcon : item.inactiveIcon" alt="" width="20" height="20" />
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+
+      <div class="shell__footer">
+        <button type="button" class="shell__logout" (click)="signOut()">Sign out</button>
+      </div>
+    </aside>
+  }
+
+  <div class="shell__main">
+    @if (!isMobile()) {
+      <header class="shell__topbar">
+        <div class="shell__where">
+          <span class="shell__partner">{{ auth.partnerName() }}</span>
+          @if (status(); as current) {
+            <span
+              class="pt-chip"
+              [class.pt-chip--brand]="current === 'LIVE'"
+              [class.pt-chip--tint]="current === 'SETUP'"
+              [class.pt-chip--outline]="current === 'SUSPENDED'"
+            >{{ statusLabel() }}</span>
+          }
+        </div>
+        <a class="shell__me" routerLink="/account" title="My account">
+          <span class="shell__avatar" aria-hidden="true">{{ initial() }}</span>
+          <span class="shell__me-text">
+            <span class="shell__name">{{ name() }}</span>
+            <span class="shell__role">{{ auth.isOwner() ? 'Owner' : 'Member' }}</span>
+          </span>
+        </a>
+      </header>
+    } @else {
+      <header class="mbar">
+        @if (below()) {
+          <button type="button" class="mbar__back" aria-label="Back to universities" (click)="back()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6" /></svg>
+          </button>
+        }
+        <h1 class="mbar__title">{{ title() }}</h1>
+        @if (status() && status() !== 'LIVE') {
+          <span class="pt-chip pt-chip--tint">{{ statusLabel() }}</span>
+        }
+      </header>
+    }
+
+    <main class="shell__content">
+      <router-outlet />
+    </main>
+
+    @if (isMobile()) {
+      <nav class="tabs" aria-label="Main">
+        @for (item of tabs; track item.route) {
+          <a class="tabs__tab" [routerLink]="item.route" routerLinkActive="tabs__tab--on" #rla="routerLinkActive"
+             [attr.aria-current]="rla.isActive ? 'page' : null">
+            <span class="tabs__pill">
+              <span class="tabs__icon" [style.--icon]="'url(' + item.inactiveIcon + ')'" aria-hidden="true"></span>
+            </span>
+            <span class="tabs__label">{{ item.short }}</span>
+          </a>
+        }
+        <button type="button" class="tabs__tab" [class.tabs__tab--on]="onMore()" aria-haspopup="dialog" (click)="openMore()">
+          <span class="tabs__pill">
+            <span class="tabs__avatar" aria-hidden="true">{{ initial() }}</span>
+          </span>
+          <span class="tabs__label">More</span>
+        </button>
+      </nav>
+    }
+  </div>
+</div>

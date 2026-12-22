@@ -1,0 +1,66 @@
+@use '@angular/material' as mat;
+
+// Switches and checkboxes in brand blue (#2793FF) when on, plain grey when
+// off. Left to the theme, "on" takes its generated dark shade of the primary
+// and "off" a slate tinted by it; both read as navy (the user's rule: brand
+// colours only, no navy).
+:root {
+  @include mat.slide-toggle-overrides(
+    (
+      selected-track-color: #2793ff,
+      selected-hover-track-color: #2793ff,
+      selected-focus-track-color: #2793ff,
+      selected-pressed-track-color: #2793ff,
+      selected-track-outline-color: #2793ff,
+      selected-handle-color: #ffffff,
+      selected-hover-handle-color: #ffffff,
+      selected-focus-handle-color: #ffffff,
+      selected-pressed-handle-color: #ffffff,
+      selected-icon-color: #2793ff,
+      selected-hover-state-layer-color: #2793ff,
+      selected-focus-state-layer-color: #2793ff,
+      selected-pressed-state-layer-color: #2793ff,
+      unselected-track-color: #e5e7eb,
+      unselected-hover-track-color: #e5e7eb,
+      unselected-focus-track-color: #e5e7eb,
+      unselected-pressed-track-color: #e5e7eb,
+      track-outline-color: #9ca3af,
+      unselected-handle-color: #9ca3af,
+      unselected-hover-handle-color: #6b7280,
+      unselected-focus-handle-color: #6b7280,
+      unselected-pressed-handle-color: #6b7280,
+      unselected-icon-color: #ffffff,
+      unselected-hover-state-layer-color: #6b7280,
+      unselected-focus-state-layer-color: #6b7280,
+      unselected-pressed-state-layer-color: #6b7280,
+      disabled-unselected-track-color: #e5e7eb,
+      disabled-unselected-track-outline-color: #d1d5db,
+      disabled-unselected-handle-color: #9ca3af,
+      disabled-unselected-icon-color: #ffffff,
+      disabled-selected-track-color: #2793ff,
+      disabled-selected-handle-color: #ffffff,
+      disabled-selected-icon-color: #2793ff,
+    )
+  );
+  @include mat.checkbox-overrides(
+    (
+      selected-icon-color: #2793ff,
+      selected-hover-icon-color: #2793ff,
+      selected-focus-icon-color: #2793ff,
+      selected-pressed-icon-color: #2793ff,
+      selected-checkmark-color: #ffffff,
+      selected-hover-state-layer-color: #2793ff,
+      selected-focus-state-layer-color: #2793ff,
+      selected-pressed-state-layer-color: #2793ff,
+      unselected-icon-color: #9ca3af,
+      unselected-hover-icon-color: #6b7280,
+      unselected-focus-icon-color: #6b7280,
+      unselected-hover-state-layer-color: #6b7280,
+      unselected-focus-state-layer-color: #6b7280,
+      unselected-pressed-state-layer-color: #6b7280,
+      disabled-unselected-icon-color: #d1d5db,
+      disabled-selected-icon-color: #77bbff,
+      disabled-selected-checkmark-color: #ffffff,
+    )
+  );
+}

@@ -1,0 +1,104 @@
+<div class="login-shell">
+  <section class="login-banner" aria-hidden="true">
+    <div class="login-banner__logo">
+      <img src="icons/logos/acheva-letter.svg" alt="" class="login-banner__mark" />
+      <img src="icons/logos/company-name-logo.svg" alt="" class="login-banner__name" />
+    </div>
+    <div class="login-banner__art">
+      <img src="images/auth/create-banner.png" alt="" class="login-banner__img" />
+    </div>
+    <h2 class="login-banner__title acva-heading-4 fw-400">Join your team</h2>
+    <p class="login-banner__tagline acva-para-1">One account for you, on the console your organisation runs its universities from.</p>
+  </section>
+
+  <div class="login-form">
+    <div class="login-form__logo-md">
+      <img src="icons/logos/acheva-letter.svg" alt="Acheva" />
+      <img src="icons/logos/company-name-logo.svg" alt="" />
+    </div>
+
+    @if (loading()) {
+      <p class="acva-para-1 text-neutral-500" role="status">Checking your invitation…</p>
+    } @else if (problem(); as message) {
+      <div class="login-problem">
+        <h1 class="acva-heading-4 fw-500 m-0">This invite cannot be used</h1>
+        <p class="login-notice" role="alert">{{ message }}</p>
+        <a class="pt-btn pt-btn--outline register-link" routerLink="/login">Go to sign in</a>
+      </div>
+    } @else if (invite(); as info) {
+      <form class="login-problem" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="login-form__head">
+          <p class="acva-para-1 text-neutral-500 m-0">You are invited to</p>
+          <h1 class="acva-heading-3 fw-500 m-0">{{ info.partner.brandName }}</h1>
+          <p class="acva-para-1 text-neutral-500 m-0">
+            as {{ info.isOwner ? 'an owner' : 'a member' }}, with
+            <span class="register-email">{{ info.email }}</span>. The link works until {{ expires() }}.
+          </p>
+        </div>
+
+        @if (signedInAs) {
+          <p class="login-notice">
+            This browser is signed in as {{ signedInAs }}. Accepting signs you in as {{ info.email }} instead.
+          </p>
+        }
+
+        <div class="register-names">
+          <label class="login-field">
+            <span class="login-field__label">First name</span>
+            <span class="login-field__control" [class.login-field__control--error]="showError('firstname')">
+              <input type="text" formControlName="firstname" autocomplete="given-name" maxlength="40" />
+            </span>
+          </label>
+          <label class="login-field">
+            <span class="login-field__label">Surname</span>
+            <span class="login-field__control" [class.login-field__control--error]="showError('lastname')">
+              <input type="text" formControlName="lastname" autocomplete="family-name" maxlength="40" />
+            </span>
+          </label>
+        </div>
+
+        <label class="login-field">
+          <span class="login-field__label">Password</span>
+          <span class="login-field__control" [class.login-field__control--error]="showError('password')">
+            <img src="icons/general/lock-icon.svg" alt="" class="login-field__icon" />
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="new-password"
+              aria-describedby="password-rules"
+            />
+            <button
+              type="button"
+              class="login-field__eye"
+              (click)="showPassword.set(!showPassword())"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            >
+              <app-eye-icon [open]="showPassword()" />
+            </button>
+          </span>
+        </label>
+        <ul id="password-rules" class="pw-rules" aria-live="polite">
+          @for (check of checks(); track check.label) {
+            <li [class.pw-rules__met]="check.met">
+              <span aria-hidden="true">{{ check.met ? '✓' : '•' }}</span> {{ check.label }}
+            </li>
+          }
+        </ul>
+
+        <label class="login-field">
+          <span class="login-field__label">Type the password again</span>
+          <span class="login-field__control" [class.login-field__control--error]="showError('confirmPassword')">
+            <input [type]="showPassword() ? 'text' : 'password'" formControlName="confirmPassword" autocomplete="new-password" />
+          </span>
+        </label>
+        @if (showError('confirmPassword')) {
+          <span class="register-hint register-hint--error" role="alert">The two passwords are not the same.</span>
+        }
+
+        <button type="submit" class="login-form__submit" [disabled]="saving()">
+          {{ saving() ? 'Making your account…' : 'Join ' + info.partner.brandName }}
+        </button>
+      </form>
+    }
+  </div>
+</div>
