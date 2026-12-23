@@ -19,6 +19,7 @@ export const NAV: readonly INavItem[] = [
   { label: 'Universities', short: 'Universities', route: '/universities', ...icon('courses') },
   { label: 'Billing', short: 'Billing', route: '/billing', ...icon('billing') },
   { label: 'Payments', short: 'Payments', route: '/payments', ...icon('payments') },
+  { label: 'Invoices', short: 'Invoices', route: '/invoices', ...icon('invoices') },
   { label: 'Team', short: 'Team', route: '/team', ...icon('students') },
   { label: 'Activity', short: 'Activity', route: '/activity', ...icon('history') },
 ];

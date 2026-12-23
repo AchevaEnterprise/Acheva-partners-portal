@@ -9,6 +9,12 @@ import { ViewportService } from '../core/services/viewport';
 import { MoreSheet } from './more-sheet';
 import { NAV, PHONE_TABS } from './nav';
 
+/** Pages below a list, with the list the phone's back arrow returns to. */
+const BELOW: readonly { readonly pattern: RegExp; readonly title: string; readonly list: string; readonly back: string }[] = [
+  { pattern: /^\/universities\/[^/]+$/, title: 'University', list: '/universities', back: 'Back to universities' },
+  { pattern: /^\/invoices\/[^/]+$/, title: 'Invoice', list: '/invoices', back: 'Back to invoices' },
+];
+
 const STATUS_LABEL: Record<PartnerStatus, string> = {
   SETUP: 'Setting up',
   LIVE: 'Live',
@@ -51,11 +57,12 @@ export class Layout {
     return status ? STATUS_LABEL[status] : '';
   });
 
-  /** A university sits below its list: the phone's bar offers the way back. */
-  readonly below = computed(() => /^\/universities\/[^/]+$/.test(this.path()));
+  /** A university or an invoice sits below its list: the phone's bar offers the way back. */
+  readonly below = computed(() => BELOW.find((page) => page.pattern.test(this.path())) ?? null);
   readonly title = computed(() => {
     const path = this.path();
-    if (this.below()) return 'University';
+    const below = this.below();
+    if (below) return below.title;
     if (path.startsWith('/account')) return 'My account';
     return NAV.find((item) => path.startsWith(item.route))?.label ?? '';
   });
@@ -83,7 +90,7 @@ export class Layout {
   }
 
   back(): void {
-    void this.router.navigate(['/universities']);
+    void this.router.navigate([this.below()?.list ?? '/dashboard']);
   }
 
   signOut(): void {

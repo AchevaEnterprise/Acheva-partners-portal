@@ -27,6 +27,7 @@ their own. This console is where a **partner's team** runs their side:
 | `/universities`, `/universities/:id` | Each university and its feature switches, inside what Acheva allows |
 | `/billing` | **Billing** (2026-12-22/23): what a student pays, the partner's charge per student and Acheva's (date-range periods), the partner's Paystack, who was counted, and every change to the charges. See "Billing and Payments" below |
 | `/payments` | **Payments**: every service charge paid into the partner's Paystack, with Paystack's reference, both shares, filters (a date range, university, session, status) and Download CSV |
+| `/invoices`, `/invoices/:id` | **Invoices** (2026-12-23): Acheva's monthly invoice to the partner for Acheva's charge on the students counted, and each invoice's page (how to pay, Tell Acheva you paid, the PDF and CSV). See "Invoices" below |
 | `/team` | Members and invites (owners invite, withdraw and switch people off) |
 | `/activity` | The partner's audit trail, including anything Acheva did for them. Its lines name the partner in the third person ("Acheva gave Brightpath …"), never "you": Acheva's admin page shows the same lines (`audit-wording.ts` in the API) |
 | `/account` | The member's details, password and Devices |
@@ -228,6 +229,48 @@ In the menu, Billing and Payments come after Universities.
   `PARTNER_PAYSTACK_API_BASE=http://127.0.0.1:3998`; the harness runs
   that Paystack stand-in itself, so run it alone.
 
+## Invoices (white-label §8, monthly, 2026-12-23)
+
+Once a month ends, Acheva invoices the partner for Acheva's charge on the
+students counted at its universities, **paid or not**, less what already
+reached Acheva from the students' own payments. The rules are in the root
+`CLAUDE.md` ("White-label partners" → Invoices) and the API's in
+`acheva-nestjs/CLAUDE.md` ("Partner invoices"). In the menu, Invoices
+comes after Payments.
+
+- **`features/invoices/invoices.ts`** (`/invoices`, `GET
+  /partners/me/invoices`):
+  - tiles: what is to pay, what is overdue, the next day an invoice is
+    due, and any credit taken off the next invoice; an overdue banner;
+  - tabs **All · To pay · Overdue · Paid · Void**, with counts; each row
+    is the invoice's link ("Open INV-0012, November 2026");
+  - **who invoices are made out to** (`bill-to-card.ts`): the company
+    name, address, RC number, TIN and the addresses invoices are emailed
+    to beyond the owners. Owners change them (`bill-to-dialog.ts`, 5
+    addresses at most, a duplicate said as typed); a member reads "Only
+    an owner can change these." A change Acheva made says "by Acheva".
+- **`features/invoices/invoice.ts`** (`/invoices/:id`): from Acheva, made
+  out to the partner, the due day, **Pay by bank transfer** (Acheva's
+  settlement account, with the invoice number as the reference), what it
+  bills (per university and session, and the students who paid since),
+  the totals, the payments Acheva recorded, the partner's messages and
+  what has happened. Banners say when it is void, overdue, waiting on
+  Acheva, or declined (with Acheva's reason). The PDF and CSV are read
+  through the API.
+- **Tell Acheva you paid** (`notice-dialog.ts`, owners only): the amount
+  (`appMoneyInput`, never more than is left), the day it was paid (a
+  datepicker, never after today) and the bank reference. One message at a
+  time; Acheva confirms or declines it. The API refuses a member (403).
+- **Hand-kept copies with the admin console** (`acheva-admin-WEB-UI`):
+  `core/models/invoice.model.ts` (the admin copy adds Acheva's side at
+  the end) and `core/invoice-format.ts`. The admin's `BillToDialog` is a
+  relative of `bill-to-dialog.ts`. Change one, change both.
+- **Phones**: an invoice's number is a 44 px target in the list's cards.
+- **Tests**: `npm run test:partner-invoices-ui` in `Acheva-WEB-UI` (229
+  checks with the admin console; `PI_API`, `PI_PARTNER_APP`, and
+  `PI_CSP_APP` for the production build on :4501). Run it alone, never
+  beside the billing harnesses.
+
 ## Conventions
 
 - Selector prefix `app-`; one file per component where the template is
@@ -250,9 +293,10 @@ In the menu, Billing and Payments come after Universities.
 ## Not built yet
 
 - The partner's domains and email, support and escalation to Acheva,
-  billing statements and invoices, dues and school fees on the partner's
-  Paystack, and the rest of offboarding (emails to everyone, the 90-day
-  deletion). Theming the other apps is built (2026-12-22), and so are
-  Billing and Payments (2026-12-22/23).
+  paying an invoice online (partners pay by bank transfer), dues and
+  school fees on the partner's Paystack, and the rest of offboarding
+  (emails to everyone, the 90-day deletion). Theming the other apps is
+  built (2026-12-22), and so are Billing and Payments (2026-12-22/23) and
+  Invoices (2026-12-23).
 - A university's feature switches are enforced since 2026-12-22, by the API
   and the staff, student and management apps; see the root `CLAUDE.md`.

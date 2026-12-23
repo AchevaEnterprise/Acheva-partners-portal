@@ -48,8 +48,8 @@
       </header>
     } @else {
       <header class="mbar">
-        @if (below()) {
-          <button type="button" class="mbar__back" aria-label="Back to universities" (click)="back()">
+        @if (below(); as page) {
+          <button type="button" class="mbar__back" [attr.aria-label]="page.back" (click)="back()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6" /></svg>
           </button>
         }

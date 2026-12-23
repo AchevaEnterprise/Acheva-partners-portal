@@ -1,0 +1,88 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pt-page-head {
+  margin-bottom: 0;
+}
+
+.iv__totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.iv__total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+
+  // Overdue money is the figure to see first: outlined in brand blue.
+  &--due {
+    border-color: #2793ff;
+    background: rgb(119 187 255 / 10%);
+  }
+}
+
+.iv__figure {
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.iv__banner {
+  margin: 0;
+}
+
+.iv__tabs {
+  margin-bottom: 0;
+}
+
+.iv__card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.iv__number {
+  color: #1f2937;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    color: #2793ff;
+  }
+}
+
+.iv__chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.iv__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (width <= 999px) {
+  // A thumb, not a cursor: the number is what opens the invoice.
+  .iv__number {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .iv__card {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+}

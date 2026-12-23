@@ -1,0 +1,129 @@
+<div class="pt-page-head">
+  <div>
+    <h1>Invoices</h1>
+    <p>Acheva’s invoice to you each month, for its charge on the students counted that month.</p>
+  </div>
+</div>
+
+@if (page(); as data) {
+  <div class="iv__totals">
+    <div class="iv__total">
+      <span class="iv__figure">{{ naira(data.summary.outstandingKobo) }}</span>
+      <span class="pt-hint">to pay, on {{ count(data.summary.open) }} {{ data.summary.open === 1 ? 'invoice' : 'invoices' }}</span>
+    </div>
+    <div class="iv__total" [class.iv__total--due]="data.summary.overdue > 0">
+      <span class="iv__figure">{{ naira(data.summary.overdueKobo) }}</span>
+      <span class="pt-hint">overdue, on {{ count(data.summary.overdue) }} {{ data.summary.overdue === 1 ? 'invoice' : 'invoices' }}</span>
+    </div>
+    <div class="iv__total">
+      <span class="iv__figure">{{ data.summary.nextDueOn ? day(data.summary.nextDueOn) : 'Nothing due' }}</span>
+      <span class="pt-hint">{{ data.summary.nextDueOn ? 'the next day an invoice is due' : 'every invoice is paid' }}</span>
+    </div>
+    @if (data.summary.creditKobo > 0) {
+      <div class="iv__total">
+        <span class="iv__figure">{{ naira(data.summary.creditKobo) }}</span>
+        <span class="pt-hint">credit, taken off your next invoice</span>
+      </div>
+    }
+  </div>
+
+  @if (data.summary.overdue > 0) {
+    <div class="pt-banner iv__banner" role="note">
+      <p>
+        {{ data.summary.overdue === 1 ? 'An invoice is' : count(data.summary.overdue) + ' invoices are' }} overdue. Pay by bank
+        transfer to the account on the invoice, with its number as the reference{{ isOwner() ? ', then tell Acheva you paid from the invoice’s page' : '' }}.
+      </p>
+    </div>
+  }
+}
+
+<app-bill-to-card [isOwner]="isOwner()" />
+
+<div class="pt-tabs iv__tabs" role="tablist" aria-label="Which invoices">
+  @for (tab of tabs; track tab.key) {
+    <button type="button" class="pt-tab" role="tab" [class.pt-tab--on]="filter() === tab.key"
+            [attr.aria-selected]="filter() === tab.key" (click)="choose(tab.key)">
+      {{ tab.label }}
+      @if (tabCount(tab.key); as n) {
+        <span class="pt-tab__count">{{ count(n) }}</span>
+      }
+    </button>
+  }
+</div>
+
+@if (failed(); as problem) {
+  <div class="pt-card pt-empty">
+    <strong>Invoices could not be loaded</strong>
+    <p>{{ problem }}</p>
+    <button type="button" class="pt-link" (click)="load()">Retry</button>
+  </div>
+} @else if (page(); as data) {
+  @if (data.items.length) {
+    <div class="pt-card iv__card">
+      <div class="pt-table-wrap">
+        <table class="pt-table pt-table--rows">
+          <thead>
+            <tr>
+              <th scope="col">Invoice</th>
+              <th scope="col">Issued</th>
+              <th scope="col">Due</th>
+              <th scope="col">Students</th>
+              <th scope="col">Total</th>
+              <th scope="col">To pay</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of data.items; track row.id) {
+              <tr tabindex="0" (click)="open(row)" (keydown.enter)="open(row)" [attr.aria-label]="'Open ' + row.number + ', ' + row.monthLabel">
+                <td>
+                  <a class="iv__number" [routerLink]="['/invoices', row.id]" (click)="$event.stopPropagation()">{{ row.number }}</a>
+                  <span class="pt-cell-sub">{{ row.monthLabel }}</span>
+                </td>
+                <td data-label="Issued">{{ day(row.issuedOn) }}</td>
+                <td data-label="Due">{{ day(row.dueOn) }}</td>
+                <td data-label="Students">{{ count(row.students) }}</td>
+                <td data-label="Total">{{ naira(row.totalKobo) }}</td>
+                <td data-label="To pay">{{ naira(row.balanceKobo) }}</td>
+                <td class="pt-aside">
+                  <span class="iv__chips">
+                    <span [class]="'pt-chip pt-chip--' + chip(row)">{{ statusText(row) }}</span>
+                    @if (row.openNotice) {
+                      <span class="pt-chip pt-chip--outline">Waiting on Acheva</span>
+                    }
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    @if (data.total > data.limit) {
+      <div class="pt-pager">
+        <span>{{ (data.page - 1) * data.limit + 1 }}–{{ (data.page - 1) * data.limit + data.items.length }} of {{ count(data.total) }}</span>
+        <span class="pt-pager__buttons">
+          <button type="button" class="pt-btn pt-btn--outline" [disabled]="data.page <= 1" (click)="goTo(data.page - 1)">Previous</button>
+          <button type="button" class="pt-btn pt-btn--outline" [disabled]="data.page * data.limit >= data.total" (click)="goTo(data.page + 1)">Next</button>
+        </span>
+      </div>
+    }
+  } @else {
+    <div class="pt-card pt-empty">
+      <strong>{{ emptyTitle() }}</strong>
+      @if (filter() === 'all') {
+        <p>
+          At the start of each month, Acheva invoices you for the month before: its charge for each student counted at
+          your universities, less what students’ payments of the service charge already sent it. Each invoice is emailed
+          to your owners and appears here.
+        </p>
+      }
+    </div>
+  }
+} @else {
+  <div class="pt-card iv__loading" aria-busy="true">
+    <app-skeleton height="2.5rem" />
+    <app-skeleton height="2.5rem" />
+    <app-skeleton height="2.5rem" />
+  </div>
+}
