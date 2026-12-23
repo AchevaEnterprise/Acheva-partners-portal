@@ -1,0 +1,111 @@
+<div class="pt-page-head">
+  <div>
+    <h1>Billing</h1>
+    <p>Your charge per student, Acheva’s, your Paystack, and who is counted.</p>
+  </div>
+  <a class="pt-link bl__payments" routerLink="/payments">See payments</a>
+</div>
+
+@if (failed(); as problem) {
+  <div class="pt-card pt-empty">
+    <strong>Billing could not be loaded</strong>
+    <p>{{ problem }}</p>
+    <button type="button" class="pt-link" (click)="load()">Retry</button>
+  </div>
+} @else if (overview(); as data) {
+  @if (!isOwner()) {
+    <div class="pt-banner bl__banner" role="note">
+      <p>Only an owner of your organisation can change the charge or connect Paystack. You can see everything here.</p>
+    </div>
+  }
+
+  <section class="pt-card bl__pays" aria-labelledby="bl-pays">
+    <h2 id="bl-pays" class="pt-section-title">What a student pays</h2>
+    @if (!data.charges.countingToday) {
+      <p class="bl__lead">Nobody is counted yet.</p>
+      <p class="pt-hint">
+        Acheva sets its charge per student for you, as agreed with you. From the day it applies, everyone on your
+        universities’ rolls is counted once a session, and can pay. Until then, students have nothing to pay.
+      </p>
+    } @else if (price(); as today) {
+      <p class="bl__lead">
+        A student counted today pays <span class="bl__total">{{ naira(today.totalKobo) }}</span>
+      </p>
+      <dl class="pt-dl bl__parts">
+        <dt>Your charge</dt>
+        <dd>{{ naira(today.partnerShareKobo) }}</dd>
+        <dt>Acheva’s charge</dt>
+        <dd>{{ naira(today.achevaShareKobo) }}</dd>
+        <dt>Paystack’s charge</dt>
+        <dd>{{ naira(today.processingFeeKobo) }}, added for the student</dd>
+      </dl>
+      <p class="pt-hint">
+        Students see one line, “Service charge”, and pay it whenever they like: it has no deadline and holds nothing
+        back. You owe Acheva its charge for every student counted, whether or not they pay.
+      </p>
+    } @else {
+      <p class="bl__lead">Nothing to pay today.</p>
+      <p class="pt-hint">Both charges are ₦0 today, so students counted today owe nothing.</p>
+    }
+  </section>
+
+  <div class="bl__charges">
+    <app-charge-card
+      heading="Your charge per student"
+      headingId="bl-own"
+      note="What each student pays you for a session. Set each period with its first day and, if it has one, its last."
+      gapNote="On these days a student counted pays only Acheva’s charge."
+      emptyText="You have not set a charge yet, so a student counted pays only Acheva’s charge."
+      [view]="data.charges.partnerCharge"
+      [editable]="isOwner()"
+      (addPeriod)="openPeriod('ADD')"
+      (changePeriod)="openPeriod('CHANGE', $event)"
+      (endPeriod)="openPeriod('END', $event)"
+      (removePeriod)="openPeriod('REMOVE', $event)"
+    />
+    <app-charge-card
+      heading="Acheva’s charge per student"
+      headingId="bl-acheva"
+      note="Set by Acheva, as agreed with you. Each student pays it with yours, and Paystack splits it to Acheva."
+      gapNote="On these days nobody is counted, so new students have nothing to pay."
+      emptyText="Acheva has not set its charge for you yet, so nobody is counted."
+      [view]="data.charges.achevaCharge"
+    />
+  </div>
+
+  <app-paystack-card [status]="data.paystack" [isOwner]="isOwner()" (changed)="paystackChanged($event)" />
+
+  <app-counts-card [counts]="data.counts" />
+
+  <section class="pt-card bl__history" aria-labelledby="bl-history">
+    <h2 id="bl-history" class="pt-section-title">Changes to the charges</h2>
+    @if (data.charges.history.length) {
+      <ol class="bl__events">
+        @for (row of data.charges.history; track row.id) {
+          <li class="bl__event">
+            <div class="bl__event-head">
+              <span class="bl__event-what">{{ actionWord[row.action] }} · {{ sideLabel(row) }}</span>
+              <span class="pt-hint">{{ when(row.at) }}</span>
+            </div>
+            <span class="bl__event-detail">
+              @if (row.before && row.after) {
+                {{ row.before }} → {{ row.after }}
+              } @else {
+                {{ row.after ?? row.before }}
+              }
+            </span>
+            <span class="pt-hint">By {{ row.actor.kind === 'ACHEVA' ? 'Acheva' : row.actor.name }} · Reason: {{ row.reason }}</span>
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="pt-empty bl__empty">No changes yet.</p>
+    }
+  </section>
+} @else {
+  <div class="bl__loading" aria-busy="true">
+    <div class="pt-card"><app-skeleton height="5rem" /></div>
+    <div class="pt-card"><app-skeleton height="8rem" /></div>
+    <div class="pt-card"><app-skeleton height="8rem" /></div>
+  </div>
+}

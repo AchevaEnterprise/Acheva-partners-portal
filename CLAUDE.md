@@ -25,6 +25,8 @@ their own. This console is where a **partner's team** runs their side:
 | `/dashboard` | The partner's standing ("Getting ready" while Acheva sets it up), universities, team, recent activity |
 | `/branding` | Name, colours, logos and icon, support email, terms and privacy links, with a live preview |
 | `/universities`, `/universities/:id` | Each university and its feature switches, inside what Acheva allows |
+| `/billing` | **Billing** (2026-12-22/23): what a student pays, the partner's charge per student and Acheva's (date-range periods), the partner's Paystack, who was counted, and every change to the charges. See "Billing and Payments" below |
+| `/payments` | **Payments**: every service charge paid into the partner's Paystack, with Paystack's reference, both shares, filters (a date range, university, session, status) and Download CSV |
 | `/team` | Members and invites (owners invite, withdraw and switch people off) |
 | `/activity` | The partner's audit trail, including anything Acheva did for them. Its lines name the partner in the third person ("Acheva gave Brightpath …"), never "you": Acheva's admin page shows the same lines (`audit-wording.ts` in the API) |
 | `/account` | The member's details, password and Devices |
@@ -175,6 +177,57 @@ PC_APP=http://localhost:4500 npm run test:partner-console-ui
 
 API checks: `npm run test:partners` in `acheva-nestjs`.
 
+## Billing and Payments (white-label §8, 2026-12-22/23)
+
+The partner charges its students per student; Acheva charges per student
+too, as agreed with the partner; each student pays both together, as one
+"Service charge" that never names Acheva, into the partner's own Paystack.
+The rules are in the root `CLAUDE.md` ("White-label partners" →
+Payments) and the API's in `acheva-nestjs/CLAUDE.md` ("Partner billing").
+In the menu, Billing and Payments come after Universities.
+
+- **`features/billing/`** (`/billing`, `GET /partners/me/billing`):
+  - **What a student pays**: today's partner charge + Acheva's charge, and
+    the line a student reads;
+  - **two `app-charge-card`s**: the partner's charge, which owners change,
+    and Acheva's, shown as Acheva set it. Each lists its periods (a
+    running one marked, a gap named);
+  - **`app-paystack-card`**: connect or replace the secret key. It is sent
+    once, over the sealed channel, and never shown again: only a hint.
+    The card shows the webhook address to paste into Paystack, the mode
+    and whether Acheva's share checks out. When the checkouts are stopped
+    it says why (Acheva's words);
+  - **`app-counts-card`**: per university and session, students counted,
+    paid and unpaid, and what is owed to Acheva; it opens the list of
+    names (paid / unpaid);
+  - **Changes to the charges**: every change, by whom, when, and why.
+- **`period-dialog.ts`**: add or change a period with a
+  `mat-date-range-input` (or no end), the amount (`appMoneyInput`) and a
+  reason. Each draft is checked by the API as you go (`dryRun`), so a
+  past start, an overlap or a gap is said before saving. A change made
+  from a stale page is refused (409) and the dialog offers **Reload the
+  charges**. At most ₦500,000 (the API's `CHARGE_MAX_KOBO`).
+- **`features/payments/payments.ts`** (`/payments`): service charges only
+  (dues and school fees still go through Acheva's Paystack), each with
+  Paystack's reference so it matches the partner's own Paystack
+  dashboard. **Download CSV** fetches `payments/csv` through the API
+  with the same filters.
+- **Dates are day first.** `core/day-first-date.ts` writes and reads the
+  pickers as DD/MM/YYYY whatever the browser's locale (the native adapter
+  read "05/06/2026" as the sixth of May on a US laptop).
+  `public/styles/components/_datepicker.scss` puts the calendar in brand
+  blue, and phone fields are 16 px.
+- **Hand-kept copies with the admin console** (`acheva-admin-WEB-UI`,
+  `features/partners/billing/`): `core/models/billing.model.ts` (the admin
+  copy adds Acheva's settlement account at the end), the charge card, the
+  period dialog, `day-first-date.ts` and `_datepicker.scss`. Change one,
+  change both.
+- **Tests**: `npm run test:partner-billing-ui` in `Acheva-WEB-UI` (90
+  checks; `PB_API`, `PB_APP`, and `PB_CSP_APP` for the production build
+  on :4501). It needs a test API on :3100 started with
+  `PARTNER_PAYSTACK_API_BASE=http://127.0.0.1:3998`; the harness runs
+  that Paystack stand-in itself, so run it alone.
+
 ## Conventions
 
 - Selector prefix `app-`; one file per component where the template is
@@ -196,8 +249,10 @@ API checks: `npm run test:partners` in `acheva-nestjs`.
 
 ## Not built yet
 
-- Theming the other apps with the partner's brand, the partner's domains and
-  email, support and escalation to Acheva, payments and billing, and the
-  rest of offboarding (emails to everyone, the 90-day deletion).
+- The partner's domains and email, support and escalation to Acheva,
+  billing statements and invoices, dues and school fees on the partner's
+  Paystack, and the rest of offboarding (emails to everyone, the 90-day
+  deletion). Theming the other apps is built (2026-12-22), and so are
+  Billing and Payments (2026-12-22/23).
 - A university's feature switches are enforced since 2026-12-22, by the API
   and the staff, student and management apps; see the root `CLAUDE.md`.

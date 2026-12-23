@@ -185,6 +185,14 @@ body { background: #f5f7fa; color: #1f2937; }
 
   // A dropdown is a Material select, the same box every Acheva app uses.
   &--select mat-form-field { width: 100%; }
+
+  // A Material field (a select, a day or a range of days) reads like
+  // .pt-input beside it: the same inset and text size.
+  .mat-mdc-form-field {
+    --mat-form-field-container-text-size: 0.875rem;
+    --mat-select-trigger-text-size: 0.875rem;
+  }
+  .mat-mdc-form-field-flex { padding: 0 4px 0 12px; }
 }
 
 .pt-input,
@@ -489,6 +497,15 @@ body { background: #f5f7fa; color: #1f2937; }
   textarea,
   select {
     font-size: 16px;
+  }
+
+  // Material's fields follow, so a select reads like the box beside it. A
+  // range of days sizes its first box from a hidden copy of the text, and
+  // at 14 px that copy clipped "From" to "Fro".
+  .mat-mdc-form-field,
+  .pt-field .mat-mdc-form-field {
+    --mat-form-field-container-text-size: 16px;
+    --mat-select-trigger-text-size: 16px;
   }
 }
 

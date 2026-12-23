@@ -28,8 +28,11 @@ export function messageOf(err: unknown, fallback: string): string {
   const status = err instanceof HttpErrorResponse ? err.status : 0;
   if (status === 0) return "You're offline, or Acheva could not be reached. Check your connection and try again.";
   if (status === 429) return 'Too many tries. Wait a minute, then try again.';
-  if (status >= 500) return 'Something went wrong on our side. Please try again.';
   const raw = errorBody(err)?.message;
+  // A 503 from the API is a refusal it wrote for people ("Paystack did not
+  // answer…"); one from a proxy has no such body and falls through.
+  if (status === 503 && typeof raw === 'string' && raw.trim()) return raw;
+  if (status >= 500) return 'Something went wrong on our side. Please try again.';
   const message = Array.isArray(raw) ? raw.find((part) => typeof part === 'string') : raw;
   return typeof message === 'string' && message.trim() ? message : fallback;
 }

@@ -17,9 +17,16 @@ export const NAV: readonly INavItem[] = [
   { label: 'Dashboard', short: 'Home', route: '/dashboard', ...icon('dashboard') },
   { label: 'Branding', short: 'Brand', route: '/branding', ...icon('settings') },
   { label: 'Universities', short: 'Universities', route: '/universities', ...icon('courses') },
+  { label: 'Billing', short: 'Billing', route: '/billing', ...icon('billing') },
+  { label: 'Payments', short: 'Payments', route: '/payments', ...icon('payments') },
   { label: 'Team', short: 'Team', route: '/team', ...icon('students') },
   { label: 'Activity', short: 'Activity', route: '/activity', ...icon('history') },
 ];
 
-/** On a phone, four tabs and More; the rest is in the More sheet. */
-export const PHONE_TABS = NAV.slice(0, 4);
+const TAB_ROUTES = ['/dashboard', '/branding', '/universities', '/team'];
+
+/** On a phone, four tabs and More. */
+export const PHONE_TABS = NAV.filter((item) => TAB_ROUTES.includes(item.route));
+
+/** Everything else, in menu order: the More sheet. */
+export const MORE_ITEMS = NAV.filter((item) => !TAB_ROUTES.includes(item.route));

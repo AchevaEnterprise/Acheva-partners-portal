@@ -56,6 +56,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/universities/university').then((m) => m.University),
       },
       {
+        path: 'billing',
+        title: 'Billing · Acheva Partners',
+        loadComponent: () => import('./features/billing/billing').then((m) => m.Billing),
+      },
+      {
+        path: 'payments',
+        title: 'Payments · Acheva Partners',
+        loadComponent: () => import('./features/payments/payments').then((m) => m.Payments),
+      },
+      {
         path: 'team',
         title: 'Team · Acheva Partners',
         loadComponent: () => import('./features/team/team').then((m) => m.Team),

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { Router } from '@angular/router';
 import { AuthService } from '../core/services/auth.service';
-import { NAV } from './nav';
+import { MORE_ITEMS } from './nav';
 
 /** The phone's More tab: the pages without a tab, the account, signing out. */
 @Component({
@@ -41,7 +41,7 @@ export class MoreSheet {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly ref = inject(MatBottomSheetRef<MoreSheet>);
-  readonly rest = NAV.slice(4);
+  readonly rest = MORE_ITEMS;
 
   name(): string {
     const account = this.auth.account();
