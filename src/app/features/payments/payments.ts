@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,7 +9,7 @@ import { debounceTime } from 'rxjs';
 import { DAY_FIRST_DATES, dayOf } from '../../core/day-first-date';
 import { messageOf } from '../../core/errors';
 import { formatCount, formatDateTime } from '../../core/format';
-import { IPaymentRow, IPaymentsPage, IPaymentsQuery, PaymentStatus } from '../../core/models/billing.model';
+import { IPaymentRow, IPaymentsPage, IPaymentsQuery, IPaystackStatus, PaymentKind, PaymentStatus } from '../../core/models/billing.model';
 import { IUniversity } from '../../core/models/partner.model';
 import { formatNaira } from '../../core/naira';
 import { BillingApiService } from '../../core/services/billing-api.service';
@@ -18,11 +19,59 @@ import { Skeleton } from '../../shared/skeleton';
 
 const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING: 'Waiting', FAILED: 'Not paid' };
 
+interface IKindTab {
+  readonly key: PaymentKind;
+  readonly label: string;
+  readonly intro: string;
+  readonly empty: string;
+}
+
+const KIND_TABS: readonly IKindTab[] = [
+  {
+    key: 'SERVICE_CHARGE',
+    label: 'Service charge',
+    intro: 'Students’ payments of the service charge, as your Paystack took them.',
+    empty: 'When students pay the service charge, each payment appears here with its Paystack reference.',
+  },
+  {
+    key: 'DUES',
+    label: 'Departmental dues',
+    intro: 'Departmental dues paid on your Paystack, each whole to its department’s account.',
+    empty:
+      'When students pay departmental dues on your Paystack, each payment appears here with its Paystack reference. Dues paid through Acheva’s Paystack are not listed: they are not on your Paystack.',
+  },
+  {
+    key: 'SCHOOL_FEES',
+    label: 'School fees',
+    intro: 'School fees paid on your Paystack, each whole to its university’s account.',
+    empty:
+      'When students pay school fees on your Paystack, each payment appears here with its Paystack reference. Fees paid through Acheva’s Paystack, or at the bank, are not listed: they are not on your Paystack.',
+  },
+];
+
+/** A key the Payments page can filter by: one on record, or the payments from before keys were recorded. */
+interface IKeyOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** `?key=` as the page takes it: a key's id or NONE; anything else is ignored. */
+function keyOf(value: string | null): string {
+  return value && (value === 'NONE' || /^[0-9a-f]{24}$/.test(value)) ? value : '';
+}
+
+/** The kind named in the address, or the service charge. */
+function kindOf(value: string | null): PaymentKind {
+  return KIND_TABS.find((tab) => tab.key === value)?.key ?? 'SERVICE_CHARGE';
+}
+
 /**
- * Every charge per student paid into the partner's Paystack (white-label
- * §8: "a Payments page for reconciling"), with Paystack's reference on each
- * row so it matches the partner's own Paystack dashboard. Dues and school
- * fees still go through Acheva's Paystack, so they are not listed here yet.
+ * Every payment taken on the partner's Paystack (white-label §8: "a
+ * Payments page for reconciling"), one kind at a time: the charge per
+ * student, and the dues and school fees its universities' students paid
+ * there once it connected. Each row carries Paystack's reference, so it
+ * matches the partner's own Paystack dashboard. The kind is in the address
+ * (`?kind=DUES`), so the Billing page links straight to one.
  */
 @Component({
   selector: 'app-payments',
@@ -34,11 +83,18 @@ const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING
     <div class="pt-page-head">
       <div>
         <h1>Payments</h1>
-        <p>Students’ payments of the service charge, as your Paystack took them.</p>
+        <p>{{ tab().intro }}</p>
       </div>
       <button type="button" class="pt-btn pt-btn--outline" [disabled]="downloading() || !page()?.total" (click)="download()">
         {{ downloading() ? 'Preparing…' : 'Download CSV' }}
       </button>
+    </div>
+
+    <div class="pt-tabs py__kinds" role="tablist" aria-label="Which payments">
+      @for (option of kinds; track option.key) {
+        <button type="button" class="pt-tab" role="tab" [class.pt-tab--on]="kind() === option.key"
+                [attr.aria-selected]="kind() === option.key" (click)="choose(option.key)">{{ option.label }}</button>
+      }
     </div>
 
     <form class="pt-card py__filters" [formGroup]="filters" novalidate>
@@ -75,6 +131,19 @@ const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING
           </mat-select>
         </mat-form-field>
       </div>
+      @if (showKeys()) {
+        <div class="pt-field pt-field--select">
+          <span class="pt-field__label" id="py-key-label">Paystack key</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select formControlName="key" aria-labelledby="py-key-label" class="py__key-select">
+              <mat-option value="">Every key</mat-option>
+              @for (option of keyOptions(); track option.value) {
+                <mat-option [value]="option.value">{{ option.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
       <div class="pt-field pt-field--select">
         <span class="pt-field__label" id="py-status-label">Status</span>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -103,19 +172,29 @@ const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING
           <span class="py__figure">{{ count(data.completed.count) }}</span>
           <span class="pt-hint">{{ data.completed.count === 1 ? 'payment' : 'payments' }} received</span>
         </div>
-        <div class="py__total">
-          <span class="py__figure">{{ naira(data.completed.partnerShareKobo) }}</span>
-          <span class="pt-hint">your share</span>
-        </div>
-        <div class="py__total">
-          <span class="py__figure">{{ naira(data.completed.achevaShareKobo) }}</span>
-          <span class="pt-hint">split to Acheva</span>
-        </div>
+        @if (data.kind === 'SERVICE_CHARGE') {
+          <div class="py__total">
+            <span class="py__figure">{{ naira(data.completed.partnerShareKobo) }}</span>
+            <span class="pt-hint">your share</span>
+          </div>
+          <div class="py__total">
+            <span class="py__figure">{{ naira(data.completed.achevaShareKobo) }}</span>
+            <span class="pt-hint">split to Acheva</span>
+          </div>
+        } @else {
+          <div class="py__total">
+            <span class="py__figure">{{ naira(data.completed.universityShareKobo) }}</span>
+            <span class="pt-hint">{{ data.kind === 'DUES' ? 'paid to the departments' : 'paid to the universities' }}</span>
+          </div>
+        }
         <div class="py__total">
           <span class="py__figure">{{ naira(data.completed.processingFeeKobo) }}</span>
           <span class="pt-hint">Paystack’s charge, paid by students</span>
         </div>
       </div>
+      @if (data.kind !== 'SERVICE_CHARGE') {
+        <p class="pt-hint py__whole">You keep none of these payments, and neither does Acheva: each goes whole to its payout account.</p>
+      }
 
       @if (data.items.length) {
         <div class="pt-card py__card">
@@ -126,10 +205,22 @@ const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING
                   <th scope="col">Student</th>
                   <th scope="col">Date</th>
                   <th scope="col">University</th>
-                  <th scope="col">Charge</th>
-                  <th scope="col">Your share</th>
-                  <th scope="col">Acheva’s share</th>
+                  @if (data.kind === 'SERVICE_CHARGE') {
+                    <th scope="col">Charge</th>
+                    <th scope="col">Your share</th>
+                    <th scope="col">Acheva’s share</th>
+                  } @else {
+                    <th scope="col">Department</th>
+                    @if (data.kind === 'DUES') {
+                      <th scope="col">Paid toward</th>
+                    }
+                    <th scope="col">{{ data.kind === 'DUES' ? 'Paid to the department' : 'Paid to the university' }}</th>
+                    <th scope="col">Paystack’s charge</th>
+                  }
                   <th scope="col">Status</th>
+                  @if (showKeys()) {
+                    <th scope="col">Paystack key</th>
+                  }
                   <th scope="col">Paystack reference</th>
                 </tr>
               </thead>
@@ -147,13 +238,40 @@ const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING
                         <span class="pt-cell-sub">{{ row.session }}</span>
                       }
                     </td>
-                    <td data-label="Charge">{{ naira(row.chargeKobo) }}</td>
-                    <td data-label="Your share">{{ naira(row.partnerShareKobo) }}</td>
-                    <td data-label="Acheva’s share">{{ naira(row.achevaShareKobo) }}</td>
+                    @if (data.kind === 'SERVICE_CHARGE') {
+                      <td data-label="Charge">{{ naira(row.chargeKobo) }}</td>
+                      <td data-label="Your share">{{ naira(row.partnerShareKobo) }}</td>
+                      <td data-label="Acheva’s share">{{ naira(row.achevaShareKobo) }}</td>
+                    } @else {
+                      <td data-label="Department">{{ row.department ?? '' }}</td>
+                      @if (data.kind === 'DUES') {
+                        <td data-label="Paid toward">{{ row.paidToward }}</td>
+                      }
+                      <td [attr.data-label]="data.kind === 'DUES' ? 'Paid to the department' : 'Paid to the university'">
+                        {{ naira(row.universityShareKobo) }}
+                        @if (row.payoutNote) {
+                          <span class="pt-cell-sub py__note">{{ row.payoutNote }}</span>
+                        }
+                      </td>
+                      <td data-label="Paystack’s charge">{{ naira(row.processingFeeKobo) }}</td>
+                    }
                     <td class="pt-aside">
                       <span class="pt-chip" [class.pt-chip--tint]="row.status === 'COMPLETED'" [class.pt-chip--outline]="row.status === 'PENDING'"
                             [class.pt-chip--muted]="row.status === 'FAILED'">{{ statusLabel(row) }}</span>
+                      @if (row.unconfirmed; as mark) {
+                        <span class="pt-cell-sub py__unconfirmed" data-testid="payment-unconfirmed">{{ mark.note }}</span>
+                      }
                     </td>
+                    @if (showKeys()) {
+                      <td data-label="Paystack key" class="py__key">
+                        @if (row.paystackKey; as key) {
+                          Key {{ key.seq }}
+                          <span class="pt-cell-sub py__ref">{{ key.hint }}</span>
+                        } @else {
+                          <span class="pt-cell-sub">Before keys were recorded</span>
+                        }
+                      </td>
+                    }
                     <td data-label="Reference" class="py__ref">{{ row.reference }}</td>
                   </tr>
                 }
@@ -173,9 +291,7 @@ const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING
       } @else {
         <div class="pt-card pt-empty">
           <strong>{{ filtered() ? 'No payments match' : 'No payments yet' }}</strong>
-          <p>
-            {{ filtered() ? 'Try other dates or filters.' : 'When students pay the service charge, each payment appears here with its Paystack reference.' }}
-          </p>
+          <p>{{ filtered() ? 'Try other dates or filters.' : tab().empty }}</p>
         </div>
       }
     } @else {
@@ -189,14 +305,18 @@ const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING
   styles: `
     :host { display: flex; flex-direction: column; gap: 16px; }
     .pt-page-head { margin-bottom: 0; }
-    .py__filters { display: grid; grid-template-columns: minmax(240px, 1.4fr) repeat(3, minmax(160px, 1fr)) auto; gap: 12px; align-items: end; padding: 16px; }
+    .py__filters { display: grid; grid-template-columns: minmax(240px, 1.4fr) repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; padding: 16px; }
     .py__filters mat-form-field { width: 100%; }
-    .py__clear { align-self: end; margin-bottom: 6px; }
+    .py__clear { align-self: end; justify-self: start; margin-bottom: 6px; }
+    .py__kinds { margin-bottom: 0; }
+    .py__whole { margin-top: -4px; }
+    .py__note, .py__unconfirmed { max-width: 320px; white-space: normal; }
     .py__totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
     .py__total { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid #e5e7eb; }
     .py__figure { font-size: 1.125rem; font-weight: 500; color: #1f2937; }
     .py__card { padding: 0; overflow: hidden; }
     .py__ref { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 0.75rem; color: #4b5563; }
+    .py__key { white-space: nowrap; }
     .py__loading { display: flex; flex-direction: column; gap: 12px; }
     @media (width <= 1199px) { .py__filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (width <= 999px) {
@@ -210,6 +330,12 @@ export class Payments {
   private readonly partnerApi = inject(PartnerApiService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly kinds = KIND_TABS;
+  readonly kind = signal<PaymentKind>('SERVICE_CHARGE');
+  readonly tab = signal<IKindTab>(KIND_TABS[0]);
 
   readonly filters = new FormGroup({
     from: new FormControl<Date | null>(null),
@@ -219,6 +345,8 @@ export class Payments {
     school: new FormControl<string>('', { nonNullable: true }),
     session: new FormControl<string>('', { nonNullable: true }),
     status: new FormControl<PaymentStatus | ''>('', { nonNullable: true }),
+    // A key's id, or NONE; from the address when the Billing page links to one key's payments.
+    key: new FormControl<string>('', { nonNullable: true }),
   });
 
   readonly page = signal<IPaymentsPage | null>(null);
@@ -227,6 +355,9 @@ export class Payments {
   readonly universities = signal<IUniversity[]>([]);
   readonly sessions = signal<string[]>([]);
   readonly filtered = signal(false);
+  /** The keys on record: the filter and the column show once there is more than one to tell apart. */
+  readonly keyOptions = signal<IKeyOption[]>([]);
+  readonly showKeys = signal(false);
   private pageNumber = 1;
   private request = 0;
 
@@ -243,30 +374,81 @@ export class Payments {
       .counts()
       .pipe(takeUntilDestroyed())
       .subscribe({ next: (counts) => this.sessions.set(counts.sessions), error: () => this.sessions.set([]) });
+    this.api
+      .paystack()
+      .pipe(takeUntilDestroyed())
+      .subscribe({ next: (status) => this.setKeys(status), error: () => this.setKeys(null) });
     this.filters.valueChanges.pipe(debounceTime(250), takeUntilDestroyed()).subscribe(() => {
       // A range is used once both ends are chosen, or one end on its own.
       this.pageNumber = 1;
       this.load();
     });
-    this.load();
+    // The key chosen stays in the address, so a reload or a shared link shows the same key's payments.
+    this.filters.controls.key.valueChanges.pipe(takeUntilDestroyed()).subscribe((key) => {
+      if ((this.route.snapshot.queryParamMap.get('key') ?? '') === key) return;
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { key: key || null }, queryParamsHandling: 'merge', replaceUrl: true });
+    });
+    // The kind comes from the address: on arrival, and when a tab changes it.
+    let arrived = false;
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const kind = kindOf(params.get('kind'));
+      if (!arrived) {
+        // One key's payments, from the Billing page's list of keys.
+        const key = keyOf(params.get('key'));
+        if (key) {
+          this.filters.controls.key.setValue(key, { emitEvent: false });
+          this.showKeys.set(true);
+        }
+      }
+      if (arrived && kind === this.kind()) return;
+      arrived = true;
+      this.kind.set(kind);
+      this.tab.set(KIND_TABS.find((tab) => tab.key === kind) ?? KIND_TABS[0]);
+      this.pageNumber = 1;
+      this.page.set(null);
+      this.load();
+    });
+  }
+
+  choose(kind: PaymentKind): void {
+    if (kind === this.kind()) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { kind: kind === 'SERVICE_CHARGE' ? null : kind },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private query(): IPaymentsQuery {
     const value = this.filters.getRawValue();
     return {
+      kind: this.kind(),
       from: dayOf(value.from),
       to: dayOf(value.to),
       school: value.school || null,
       session: value.session || null,
       status: value.status || null,
+      key: value.key || null,
       page: this.pageNumber,
       limit: 50,
     };
   }
 
+  /** "Key 2 · sk_live_…a1B2 (in use)", newest first, and the payments from before keys were recorded. */
+  private setKeys(status: IPaystackStatus | null): void {
+    const options: IKeyOption[] = (status?.keys ?? [])
+      .filter((key) => key.id)
+      .map((key) => ({ value: key.id!, label: `Key ${key.seq} · ${key.keyHint}${key.current ? ' (in use)' : ''}` }));
+    if (status?.paymentsWithoutKey) options.push({ value: 'NONE', label: 'From before keys were recorded' });
+    this.keyOptions.set(options);
+    // One key and nothing older: there is nothing to tell apart.
+    this.showKeys.set(options.length > 1 || Boolean(this.filters.controls.key.value));
+  }
+
   load(): void {
     const query = this.query();
-    this.filtered.set(Boolean(query.from || query.to || query.school || query.session || query.status));
+    this.filtered.set(Boolean(query.from || query.to || query.school || query.session || query.status || query.key));
     this.failed.set(null);
     const request = ++this.request;
     this.api
@@ -288,10 +470,13 @@ export class Payments {
   }
 
   clear(): void {
-    this.filters.reset({ from: null, to: null, school: '', session: '', status: '' });
+    // A key from the address goes with the rest (the key's own subscription updates the address).
+    this.filters.reset({ from: null, to: null, school: '', session: '', status: '', key: '' });
   }
 
   statusLabel(row: IPaymentRow): string {
+    // Pending, and no key on record can confirm it: the note under it says why and where to check.
+    if (row.unconfirmed) return 'Not confirmed';
     return STATUS_LABEL[row.status] ?? row.status;
   }
 

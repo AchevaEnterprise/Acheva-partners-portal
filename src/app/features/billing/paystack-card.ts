@@ -6,6 +6,7 @@ import { formatDateTime } from '../../core/format';
 import { IPaystackStatus } from '../../core/models/billing.model';
 import { BillingApiService } from '../../core/services/billing-api.service';
 import { ToastService } from '../../core/services/toast.service';
+import { PaystackKeys } from './paystack-keys';
 
 /**
  * The partner's own Paystack account (white-label §8): students pay the
@@ -17,7 +18,7 @@ import { ToastService } from '../../core/services/toast.service';
   selector: 'app-paystack-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, PaystackKeys],
   template: `
     <section class="pt-card ps" aria-labelledby="ps-title">
       <div class="ps__head">
@@ -77,6 +78,10 @@ import { ToastService } from '../../core/services/toast.service';
             payment is recorded the moment it lands. Acheva also asks Paystack every minute, as a safety net.
           </span>
         </div>
+
+        @if (status().keys.length) {
+          <app-paystack-keys [status]="status()" />
+        }
       } @else {
         <p class="pt-hint ps__intro">
           Students pay the charge per student into your own Paystack account, so you can match every payment against your
@@ -94,6 +99,10 @@ import { ToastService } from '../../core/services/toast.service';
               <span class="pt-hint">
                 From your Paystack dashboard, under Settings → API Keys &amp; Webhooks. It is stored encrypted, and
                 shown again only as its last four characters.
+                @if (status().connected) {
+                  The key it replaces stays on record, and is kept for {{ status().keptDays }} days so payments students
+                  started on it are still confirmed.
+                }
               </span>
             </label>
             @if (problem(); as message) {
@@ -164,7 +173,16 @@ export class PaystackCard {
           this.key = '';
           this.saving.set(false);
           this.replacing.set(false);
-          this.toast.success(status.achevaSubaccountReady ? 'Paystack connected.' : 'Paystack connected. Acheva will finish setting up its share.');
+          // A new key on record (not the same key sent again): the one it replaced stays on record.
+          const before = this.status();
+          const replaced = before.connected && (status.keys[0]?.seq ?? 0) > (before.keys[0]?.seq ?? 0);
+          this.toast.success(
+            replaced
+              ? 'Key replaced. The old key stays on record.'
+              : status.achevaSubaccountReady
+                ? 'Paystack connected.'
+                : 'Paystack connected. Acheva will finish setting up its share.',
+          );
           this.changed.emit(status);
         },
         error: (err: unknown) => {

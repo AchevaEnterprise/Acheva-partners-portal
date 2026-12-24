@@ -25,9 +25,9 @@ their own. This console is where a **partner's team** runs their side:
 | `/dashboard` | The partner's standing ("Getting ready" while Acheva sets it up), universities, team, recent activity |
 | `/branding` | Name, colours, logos and icon, support email, terms and privacy links, with a live preview |
 | `/universities`, `/universities/:id` | Each university and its feature switches, inside what Acheva allows |
-| `/billing` | **Billing** (2026-12-22/23): what a student pays, the partner's charge per student and Acheva's (date-range periods), the partner's Paystack, who was counted, and every change to the charges. See "Billing and Payments" below |
-| `/payments` | **Payments**: every service charge paid into the partner's Paystack, with Paystack's reference, both shares, filters (a date range, university, session, status) and Download CSV |
-| `/invoices`, `/invoices/:id` | **Invoices** (2026-12-23): Acheva's monthly invoice to the partner for Acheva's charge on the students counted, and each invoice's page (how to pay, Tell Acheva you paid, the PDF and CSV). See "Invoices" below |
+| `/billing` | **Billing** (2026-12-22/23): what a student pays, the partner's charge per student and Acheva's (date-range periods), the partner's Paystack, who was counted, every change to the charges, and (2026-12-24) where dues and school fees go. See "Billing and Payments" below |
+| `/payments` | **Payments**: what was paid into the partner's Paystack, one kind at a time (Service charge, Departmental dues, School fees; `?kind=`), with Paystack's reference, the shares, filters (a date range, university, session, status) and Download CSV |
+| `/invoices`, `/invoices/:id` | **Invoices** (2026-12-23): Acheva's monthly invoice to the partner for Acheva's charge on the students counted, and each invoice's page (Pay online, bank transfer, Tell Acheva you paid, the PDF and CSV). See "Invoices" below |
 | `/team` | Members and invites (owners invite, withdraw and switch people off) |
 | `/activity` | The partner's audit trail, including anything Acheva did for them. Its lines name the partner in the third person ("Acheva gave Brightpath …"), never "you": Acheva's admin page shows the same lines (`audit-wording.ts` in the API) |
 | `/account` | The member's details, password and Devices |
@@ -197,22 +197,57 @@ In the menu, Billing and Payments come after Universities.
     once, over the sealed channel, and never shown again: only a hint.
     The card shows the webhook address to paste into Paystack, the mode
     and whether Acheva's share checks out. When the checkouts are stopped
-    it says why (Acheva's words);
+    it says why (Acheva's words). **Keys on record** (`paystack-keys.ts`,
+    2026-12-24) lists every key connected, newest first: its hint, live or
+    test, who connected and replaced it and when, its state ("In use",
+    "Kept until DD/MM/YYYY", "Refused by Paystack", "Deleted DD/MM/YYYY"),
+    whether it was on the same Paystack account as the key before it, and
+    what it took ("3 paid, ₦6,090.00 · 1 waiting · 1 not confirmed"), with
+    a link to its payments (`/payments?key=…`). Payments from before keys
+    were recorded have their own line. The key box says the key it
+    replaces is kept for `keptDays` days, and the toast after a
+    replacement says the old key stays on record;
   - **`app-counts-card`**: per university and session, students counted,
     paid and unpaid, and what is owed to Acheva; it opens the list of
     names (paid / unpaid);
-  - **Changes to the charges**: every change, by whom, when, and why.
+  - **Changes to the charges**: every change, by whom, when, and why;
+  - **`app-payouts-card`** (`payouts-card.ts`, 2026-12-24): **Dues and
+    school fees**. Once the partner is live and its Paystack connected,
+    its universities' dues and school fees are paid on it, each whole to
+    the department's or the university's bank account through a
+    subaccount Acheva sets up there. The card says which ("On your
+    Paystack" / "Through Acheva’s Paystack", with the reason or Acheva's
+    words when stopped), lists each university's payout accounts (holder,
+    bank and `…1234`, never a whole number), each one's state ("Set up",
+    "Set up at its first payment", "Needs attention") and when it was
+    checked, and links to **Dues payments** and **School-fee payments**.
+    **No buttons**: only Acheva stops and resumes them (the admin
+    console). Refreshed when the key changes.
 - **`period-dialog.ts`**: add or change a period with a
   `mat-date-range-input` (or no end), the amount (`appMoneyInput`) and a
   reason. Each draft is checked by the API as you go (`dryRun`), so a
   past start, an overlap or a gap is said before saving. A change made
   from a stale page is refused (409) and the dialog offers **Reload the
   charges**. At most ₦500,000 (the API's `CHARGE_MAX_KOBO`).
-- **`features/payments/payments.ts`** (`/payments`): service charges only
-  (dues and school fees still go through Acheva's Paystack), each with
-  Paystack's reference so it matches the partner's own Paystack
-  dashboard. **Download CSV** fetches `payments/csv` through the API
-  with the same filters.
+- **`features/payments/payments.ts`** (`/payments`): tabs **Service
+  charge** (the default), **Departmental dues** and **School fees**
+  (2026-12-24), the kind kept in the address (`?kind=DUES`, none for the
+  service charge, `replaceUrl`; an unknown kind shows the service
+  charge). Each payment carries Paystack's reference so it matches the
+  partner's own Paystack dashboard. The dues and school-fees tabs say
+  each payment went whole to its account ("You keep none of these
+  payments, and neither does Acheva"), list the department, what it was
+  toward and what reached the account, and show the split check's note
+  (`.py__note`). **Download CSV** fetches `payments/csv` through the API
+  with the same filters and kind, under the API's name
+  (`dues-payments-YYYY-MM-DD.csv`…).
+  **Once more than one key is on record** (2026-12-24) the page shows a
+  **Paystack key** filter (a `mat-select`; "Every key", each key, and the
+  payments from before keys were recorded), kept in the address
+  (`?key=<id>|NONE`; anything else is ignored), and a Paystack key
+  column. A pending payment no key can confirm shows its "Not confirmed:
+  …" note (`.py__unconfirmed`, `data-testid="payment-unconfirmed"`). The
+  CSVs end with "Paystack key" and "Note".
 - **Dates are day first.** `core/day-first-date.ts` writes and reads the
   pickers as DD/MM/YYYY whatever the browser's locale (the native adapter
   read "05/06/2026" as the sixth of May on a US laptop).
@@ -220,14 +255,25 @@ In the menu, Billing and Payments come after Universities.
   blue, and phone fields are 16 px.
 - **Hand-kept copies with the admin console** (`acheva-admin-WEB-UI`,
   `features/partners/billing/`): `core/models/billing.model.ts` (the admin
-  copy adds Acheva's settlement account at the end), the charge card, the
-  period dialog, `day-first-date.ts` and `_datepicker.scss`. Change one,
-  change both.
-- **Tests**: `npm run test:partner-billing-ui` in `Acheva-WEB-UI` (90
+  copy adds Acheva's settlement account at the end; both carry the key
+  types `IPaystackKeyLine`, `IKeyPayments`), the charge card, the period
+  dialog, `day-first-date.ts` and `_datepicker.scss`. `paystack-keys.ts`
+  is a relative of the admin's (the admin's names the partner in the
+  third person). Change one, change both.
+- **Tests**: `npm run test:partner-billing-ui` in `Acheva-WEB-UI` (140
   checks; `PB_API`, `PB_APP`, and `PB_CSP_APP` for the production build
   on :4501). It needs a test API on :3100 started with
   `PARTNER_PAYSTACK_API_BASE=http://127.0.0.1:3998`; the harness runs
-  that Paystack stand-in itself, so run it alone.
+  that Paystack stand-in itself, so run it alone. Since 2026-12-24 it
+  covers the Dues and school fees card (staged accounts, Acheva's stop
+  and resume through the admin API, the Activity line) and the Payments
+  tabs. It also replaces the key with one on another Paystack account:
+  Keys on record, a checkout opened under the old key paid late and
+  confirmed through the kept key, the new key's checkout, the key filter
+  and column on Payments, the CSV's last two columns, the Activity line,
+  and (with `PB_CSP_APP`) the key list and filter under the production
+  CSP. It opens the console once first and reloads a page that shows
+  the dev server's buffered build error (`warmUp`, `clearStaleOverlay`).
 
 ## Invoices (white-label §8, monthly, 2026-12-23)
 
@@ -261,6 +307,39 @@ comes after Payments.
   (`appMoneyInput`, never more than is left), the day it was paid (a
   datepicker, never after today) and the bank reference. One message at a
   time; Acheva confirms or declines it. The API refuses a member (403).
+- **Pay online** (2026-12-23/24, owners only; white-label §8, "Paying an
+  invoice online"). The page's To pay card shows **Pay online** above the
+  bank details ("Or pay by bank transfer"). A member reads "An owner of
+  your organisation can pay this online."; when it cannot be paid online
+  now, the card says why (`online.reason`).
+  - **`pay-dialog.ts`**: the amount (`appMoneyInput`, filled with what
+    can be paid now), what goes on the invoice, Paystack's charge and the
+    total, worked out with `core/paystack-charge.ts` from the pricing the
+    API sends (`online.pricing`; a hand-kept copy of the API's
+    `grossUpForPaystack`, like the student portal's). The API's limits in
+    its words: ₦100 at least, never more than is left, and never the part
+    of the balance that waits on Acheva's answer to a "we paid" message.
+    A checkout opened in the last 15 minutes is named, and paying the
+    same amount takes the owner back to it.
+  - **Leaving for Paystack**: only an `https` address with no user or
+    password, and in production only `checkout.paystack.com`
+    (`safeCheckoutLink`); anything else is refused in the dialog. The
+    form has `[formGroup]`, or `(ngSubmit)` never fires and Pay submits
+    the page.
+  - **Back from Paystack** (`?reference=` / `?trxref=`): the page takes
+    the query out of the address (a reload asks nothing), then reads the
+    payment back with `GET …/pay/:reference`, every 4 s up to 8 times
+    while Paystack has not said (`returnNotice`: confirmed and on the
+    invoice, refunded beyond what was left, not completed, still
+    waiting). Another partner's or a made-up reference is 404 and says
+    nothing.
+  - **An invoice answer is shown only if it is newer than the one on the
+    page** (`sent` / `shown` tickets in `invoice.ts`): a `load()` that
+    was slower than the read-back used to put the unpaid invoice back
+    over the paid one.
+  - A checkout still open shows a banner ("A payment of … was started
+    online on …"), and the trail lists online payments as "Paid online"
+    with Paystack's reference.
 - **Hand-kept copies with the admin console** (`acheva-admin-WEB-UI`):
   `core/models/invoice.model.ts` (the admin copy adds Acheva's side at
   the end) and `core/invoice-format.ts`. The admin's `BillToDialog` is a
@@ -270,6 +349,10 @@ comes after Payments.
   checks with the admin console; `PI_API`, `PI_PARTNER_APP`, and
   `PI_CSP_APP` for the production build on :4501). Run it alone, never
   beside the billing harnesses.
+  `npm run test:invoice-online-ui` (111 checks with the admin console;
+  `IOU_*`, `IOU_CSP_APP` for the production build) drives Pay online
+  against the Paystack stand-in on 3998, which it runs itself: run it
+  alone too.
 
 ## Conventions
 
@@ -293,10 +376,10 @@ comes after Payments.
 ## Not built yet
 
 - The partner's domains and email, support and escalation to Acheva,
-  paying an invoice online (partners pay by bank transfer), dues and
-  school fees on the partner's Paystack, and the rest of offboarding
-  (emails to everyone, the 90-day deletion). Theming the other apps is
-  built (2026-12-22), and so are Billing and Payments (2026-12-22/23) and
-  Invoices (2026-12-23).
+  and the rest of offboarding (emails to everyone, the 90-day deletion).
+  Theming the other apps is built (2026-12-22), and so are Billing and
+  Payments (2026-12-22/23), Invoices (2026-12-23), paying an invoice
+  online (2026-12-23/24) and dues and school fees on the partner's
+  Paystack (2026-12-24).
 - A university's feature switches are enforced since 2026-12-22, by the API
   and the staff, student and management apps; see the root `CLAUDE.md`.

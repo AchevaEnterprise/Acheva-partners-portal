@@ -22,9 +22,18 @@
 .in__banner {
   margin: 0;
 
-  &--due {
+  &--due,
+  &--done {
     border-color: #2793ff;
   }
+}
+
+.in__pay-online {
+  margin-top: 4px;
+}
+
+.in__pay-hint {
+  margin: 8px 0 0;
 }
 
 .in__grid {

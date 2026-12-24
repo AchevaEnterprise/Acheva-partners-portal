@@ -1,7 +1,7 @@
 <div class="pt-page-head">
   <div>
     <h1>Billing</h1>
-    <p>Your charge per student, Acheva’s, your Paystack, and who is counted.</p>
+    <p>Your charge per student, Acheva’s, your Paystack, dues and school fees, and who is counted.</p>
   </div>
   <a class="pt-link bl__payments" routerLink="/payments">See payments</a>
 </div>
@@ -74,6 +74,8 @@
   </div>
 
   <app-paystack-card [status]="data.paystack" [isOwner]="isOwner()" (changed)="paystackChanged($event)" />
+
+  <app-payouts-card [status]="data.payouts" />
 
   <app-counts-card [counts]="data.counts" />
 

@@ -4,11 +4,13 @@ import { map, Observable } from 'rxjs';
 import { API } from '../api-url';
 import { IAPIResponse } from '../models/api-response.model';
 import {
+  IInvoiceCheckout,
   IInvoiceCsv,
   IInvoiceDetail,
   IInvoiceDetailsAnswer,
   IInvoiceDetailsInput,
   IInvoiceNoticeInput,
+  IInvoicePaymentReturn,
   IInvoicePdf,
   IInvoicesPage,
   InvoiceStatusFilter,
@@ -16,6 +18,8 @@ import {
 
 /** Ids the API hands out: anything else never reaches a path. */
 const OBJECT_ID = /^[0-9a-f]{24}$/;
+/** A payment's reference, as the API makes them. */
+export const PAYMENT_REFERENCE = /^TXN[0-9A-Z]{13}$/;
 const FILTERS: readonly InvoiceStatusFilter[] = ['all', 'open', 'overdue', 'paid', 'void'];
 
 /**
@@ -60,6 +64,20 @@ export class InvoicesApiService {
   /** "We paid": Acheva confirms it once the money is in its account. Owners only. */
   sendNotice(invoiceId: string, notice: IInvoiceNoticeInput): Observable<IInvoiceDetail> {
     return this.data(this.http.post<IAPIResponse<IInvoiceDetail>>(this.path(invoiceId, '/notices'), notice));
+  }
+
+  /**
+   * Open a Paystack checkout for part or all of what is left (owners only).
+   * Paystack's charge is added on top; the API works the total out.
+   */
+  pay(invoiceId: string, amountKobo: number): Observable<IInvoiceCheckout> {
+    return this.data(this.http.post<IAPIResponse<IInvoiceCheckout>>(this.path(invoiceId, '/pay'), { amountKobo }));
+  }
+
+  /** Back from Paystack: what became of the payment, and the invoice as it now stands. */
+  paymentReturn(invoiceId: string, reference: string): Observable<IInvoicePaymentReturn> {
+    if (!PAYMENT_REFERENCE.test(reference)) throw new Error('Not a reference');
+    return this.data(this.http.get<IAPIResponse<IInvoicePaymentReturn>>(this.path(invoiceId, `/pay/${reference}`)));
   }
 
   details(): Observable<IInvoiceDetailsAnswer> {

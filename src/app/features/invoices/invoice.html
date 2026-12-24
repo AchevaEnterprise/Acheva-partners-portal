@@ -39,6 +39,19 @@
     </div>
   }
 
+  @if (returned(); as back) {
+    <div class="pt-banner in__banner in__returned" [class.in__banner--done]="back.tone === 'done'" role="status" aria-live="polite">
+      <p>{{ back.text }}</p>
+    </div>
+  } @else if (inv.online.live; as live) {
+    <div class="pt-banner in__banner in__live" role="note">
+      <p>
+        A payment of {{ naira(live.amountKobo) }} was started online on {{ when(live.startedAt) }}{{ live.by ? ' by ' + live.by : '' }}.
+        If it went through, it shows here within a few minutes.
+      </p>
+    </div>
+  }
+
   @if (openNotice(); as notice) {
     <div class="pt-banner in__banner" role="status">
       <p>
@@ -68,8 +81,16 @@
       </dl>
 
       @if (payable()) {
+        @if (canPayOnline()) {
+          <button type="button" class="pt-btn in__pay-online" (click)="payOnline()">Pay online</button>
+          <p class="pt-hint in__pay-hint">By card or bank transfer on Paystack. Paystack’s charge is added on top.</p>
+        } @else if (!isOwner() && inv.online.available) {
+          <p class="pt-hint in__gap">An owner of your organisation can pay this online.</p>
+        } @else if (onlineClosed(); as reason) {
+          <p class="pt-hint in__gap in__online-closed">{{ reason }}</p>
+        }
         @if (inv.payTo; as payTo) {
-          <h3 class="in__sub">Pay by bank transfer</h3>
+          <h3 class="in__sub">{{ inv.online.available ? 'Or pay by bank transfer' : 'Pay by bank transfer' }}</h3>
           <dl class="pt-dl">
             <dt>Bank</dt>
             <dd>{{ payTo.bankName }}</dd>
@@ -84,7 +105,9 @@
           <p class="pt-hint in__gap">Acheva has not given its bank account yet. Write to Acheva before paying.</p>
         }
         @if (canTell()) {
-          <button type="button" class="pt-btn in__tell" (click)="tell()">Tell Acheva you paid</button>
+          <button type="button" class="pt-btn in__tell" [class.pt-btn--outline]="inv.online.available" (click)="tell()">
+            Tell Acheva you paid
+          </button>
         } @else if (!isOwner() && !openNotice()) {
           <p class="pt-hint in__gap">Once it is paid, an owner of your organisation tells Acheva here.</p>
         }

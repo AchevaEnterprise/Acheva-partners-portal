@@ -14,11 +14,14 @@ import {
   IPaymentsPage,
   IPaymentsQuery,
   IPaystackStatus,
+  IPayoutsStatus,
+  PaymentKind,
 } from '../models/billing.model';
 
 /** Ids the API hands out: anything else never reaches a path. */
 const OBJECT_ID = /^[0-9a-f]{24}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const KINDS: readonly PaymentKind[] = ['SERVICE_CHARGE', 'DUES', 'SCHOOL_FEES'];
 
 /**
  * The Billing and Payments pages' calls (`/partners/me/billing…`, white-label
@@ -45,8 +48,18 @@ export class BillingApiService {
     return this.data(this.http.post<IAPIResponse<ICharges | IChargeDryRun>>(`${this.base}/charges`, change));
   }
 
+  /** The partner's Paystack, with every key on record (for the Payments page's key filter). */
+  paystack(): Observable<IPaystackStatus> {
+    return this.data(this.http.get<IAPIResponse<IPaystackStatus>>(`${this.base}/paystack`));
+  }
+
   connectPaystack(secretKey: string): Observable<IPaystackStatus> {
     return this.data(this.http.put<IAPIResponse<IPaystackStatus>>(`${this.base}/paystack`, { secretKey }));
+  }
+
+  /** Where dues and school fees at the partner's universities are paid, and each payout account's subaccount. */
+  payouts(): Observable<IPayoutsStatus> {
+    return this.data(this.http.get<IAPIResponse<IPayoutsStatus>>(`${this.base}/payouts`));
   }
 
   counts(session?: string | null): Observable<ICounts> {
@@ -81,11 +94,14 @@ export class BillingApiService {
 
 function paymentParams(query: IPaymentsQuery): HttpParams {
   let params = new HttpParams().set('limit', String(query.limit ?? 50));
+  if (query.kind && KINDS.includes(query.kind)) params = params.set('kind', query.kind);
   if (query.page) params = params.set('page', String(query.page));
   if (query.from && DAY.test(query.from)) params = params.set('from', query.from);
   if (query.to && DAY.test(query.to)) params = params.set('to', query.to);
   if (query.school && OBJECT_ID.test(query.school)) params = params.set('school', query.school);
   if (query.session) params = params.set('session', query.session);
   if (query.status) params = params.set('status', query.status);
+  // A key's id, or NONE: the payments from before keys were recorded.
+  if (query.key && (query.key === 'NONE' || OBJECT_ID.test(query.key))) params = params.set('key', query.key);
   return params;
 }

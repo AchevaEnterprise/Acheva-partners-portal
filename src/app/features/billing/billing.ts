@@ -13,6 +13,7 @@ import { Skeleton } from '../../shared/skeleton';
 import { ChargeCard } from './charge-card';
 import { CountsCard } from './counts-card';
 import { PaystackCard } from './paystack-card';
+import { PayoutsCard } from './payouts-card';
 import { IPeriodDialogData, PeriodDialog, PeriodDialogResult, PeriodMode } from './period-dialog';
 
 const ACTION_WORD: Record<IChargeHistoryRow['action'], string> = {
@@ -31,7 +32,7 @@ const ACTION_WORD: Record<IChargeHistoryRow['action'], string> = {
   selector: 'app-billing',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Skeleton, ChargeCard, PaystackCard, CountsCard],
+  imports: [RouterLink, Skeleton, ChargeCard, PaystackCard, PayoutsCard, CountsCard],
   templateUrl: './billing.html',
   styleUrl: './billing.scss',
 })
@@ -98,6 +99,17 @@ export class Billing {
   paystackChanged(status: IPaystackStatus): void {
     const current = this.overview();
     if (current) this.overview.set({ ...current, paystack: status });
+    // A key connected or replaced changes where dues and school fees go.
+    this.api
+      .payouts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (payouts) => {
+          const now = this.overview();
+          if (now) this.overview.set({ ...now, payouts });
+        },
+        error: () => undefined,
+      });
   }
 
   sideLabel(row: IChargeHistoryRow): string {

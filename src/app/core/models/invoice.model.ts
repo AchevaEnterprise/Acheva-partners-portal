@@ -11,9 +11,79 @@
 
 export type InvoiceStatus = 'ISSUED' | 'PART_PAID' | 'PAID' | 'VOID';
 export type InvoiceStatusFilter = 'all' | 'open' | 'overdue' | 'paid' | 'void';
-export type InvoicePaymentMethod = 'BANK_TRANSFER' | 'WITHHOLDING_TAX' | 'WAIVED' | 'OTHER';
+/** ONLINE: paid on Acheva's Paystack from the invoice's page, recorded by Paystack's answer, never by hand. */
+export type InvoicePaymentMethod = 'BANK_TRANSFER' | 'WITHHOLDING_TAX' | 'WAIVED' | 'OTHER' | 'ONLINE';
 export type InvoiceNoticeStatus = 'OPEN' | 'CONFIRMED' | 'DECLINED';
 export type InvoiceLineKind = 'CHARGE' | 'ADJUSTMENT';
+
+/** Paystack's local pricing, as the API sends it (`paystack-charge.ts` works the charge out from it). */
+export interface IInvoicePaystackPricing {
+  readonly perMille: number;
+  readonly flatKobo: number;
+  readonly flatWaivedBelowKobo: number;
+  readonly capKobo: number;
+}
+
+/**
+ * Paying the invoice online (2026-12-23), on Acheva's Paystack, with
+ * Paystack's charge on top. `available` false carries the sentence why.
+ */
+export interface IInvoiceOnline {
+  readonly available: boolean;
+  readonly reason: string | null;
+  /** Why it cannot be paid online now, for a page that words it itself. */
+  readonly closedBecause: 'VOID' | 'PAID' | 'OFF' | 'WAITING_ON_NOTICE' | null;
+  readonly balanceKobo: number;
+  /** ₦100, or less when less is left. */
+  readonly minKobo: number;
+  /** What is left, less a "we paid" message Acheva has not answered. */
+  readonly maxKobo: number;
+  readonly pricing: IInvoicePaystackPricing;
+  /** A checkout opened in the last 15 minutes that has not settled. */
+  readonly live: {
+    readonly reference: string;
+    readonly amountKobo: number;
+    readonly startedAt: string;
+    readonly by: string | null;
+  } | null;
+}
+
+/** `POST …/:id/pay`: where to send the owner. */
+export interface IInvoiceCheckout {
+  readonly reference: string;
+  readonly link: string;
+  /** A checkout opened for the same amount in the last 15 minutes. */
+  readonly resumed: boolean;
+  /** That checkout had been paid: nothing to open, the invoice shows it. */
+  readonly alreadyPaid: boolean;
+  readonly amountKobo: number;
+  readonly processingFeeKobo: number;
+  readonly totalKobo: number;
+}
+
+export type InvoiceRefundStatus = 'STARTED' | 'REFUNDED' | 'FAILED' | 'UNCONFIRMED';
+
+/** `GET …/:id/pay/:reference`: what became of a payment, back from Paystack. */
+export interface IInvoicePaymentReturn {
+  readonly reference: string;
+  readonly status: 'PENDING' | 'COMPLETED' | 'FAILED';
+  /**
+   * What Paystack said just now, when the payment had not settled: FAILED
+   * is a checkout given up (or still open, unpaid), null when it was not asked.
+   */
+  readonly paystack: 'PENDING' | 'COMPLETED' | 'FAILED' | null;
+  /** What goes on the invoice. */
+  readonly amountKobo: number;
+  /** What Paystack was asked for: the amount and its charge. */
+  readonly totalKobo: number;
+  /** Set once the invoice took it: what it took, and anything more than was left. */
+  readonly recordedKobo: number | null;
+  readonly excessKobo: number | null;
+  readonly refund: InvoiceRefundStatus | null;
+  /** Paystack's record did not match the checkout: Acheva has been told. */
+  readonly problem: string | null;
+  readonly invoice: IInvoiceDetail;
+}
 
 /** Where the invoices stand, whatever the page's filter. */
 export interface IInvoiceSummary {
@@ -146,6 +216,7 @@ export interface IInvoiceDetail extends IInvoiceListItem {
   readonly trail: IInvoiceTrailEvent[];
   readonly footerNote: string | null;
   readonly voided: { readonly at: string; readonly reason: string | null } | null;
+  readonly online: IInvoiceOnline;
 }
 
 /** Who invoices are made out to, as the partner (or Acheva) set it. */

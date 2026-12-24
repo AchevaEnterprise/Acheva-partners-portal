@@ -2,18 +2,63 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription, timer } from 'rxjs';
 import { formatDay } from '../../core/day-first-date';
 import { messageOf } from '../../core/errors';
 import { formatCount, formatDateTime } from '../../core/format';
 import { bytesOf, invoiceChip, invoiceStatusText, percentText, saveFile, signedNaira } from '../../core/invoice-format';
-import { IInvoiceDetail, IInvoiceNotice, IInvoiceParty } from '../../core/models/invoice.model';
+import { IInvoiceDetail, IInvoiceNotice, IInvoiceParty, IInvoicePaymentReturn } from '../../core/models/invoice.model';
 import { formatNaira } from '../../core/naira';
 import { AuthService } from '../../core/services/auth.service';
-import { InvoicesApiService } from '../../core/services/invoices-api.service';
+import { InvoicesApiService, PAYMENT_REFERENCE } from '../../core/services/invoices-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { Skeleton } from '../../shared/skeleton';
 import { INoticeDialogData, NoticeDialog } from './notice-dialog';
+import { IPayDialogData, IPayDialogResult, PayDialog } from './pay-dialog';
+
+/** Back from Paystack, a payment not yet confirmed is asked again this often, this many times. */
+const RECHECK_MS = 4_000;
+const RECHECKS = 8;
+
+/** What the page says about a payment it came back from Paystack with. */
+export interface IReturnNotice {
+  readonly tone: 'done' | 'wait' | 'off';
+  readonly text: string;
+}
+
+/** The sentence for a payment read back after Paystack (`GET …/pay/:reference`). */
+export function returnNotice(answer: IInvoicePaymentReturn, stillChecking: boolean): IReturnNotice {
+  const paid = formatNaira(answer.amountKobo);
+  if (answer.problem) return { tone: 'off', text: answer.problem };
+  if (answer.status === 'COMPLETED') {
+    const refundText = answer.refund === 'REFUNDED' ? 'it has been refunded to where you paid from' : 'Acheva will refund it';
+    if (answer.recordedKobo === null) {
+      return { tone: 'done', text: `Paystack confirmed your payment of ${paid}. It goes on the invoice within a few minutes.` };
+    }
+    if (answer.recordedKobo === 0) {
+      return {
+        tone: 'done',
+        text: `Paystack confirmed your payment of ${paid}, but nothing was left to pay on this invoice by then, so ${refundText}.`,
+      };
+    }
+    const head = `Paystack confirmed your payment of ${formatNaira(answer.recordedKobo)} (reference ${answer.reference}). It is on the invoice.`;
+    const excess = answer.excessKobo ?? 0;
+    return {
+      tone: 'done',
+      text: excess > 0 ? `${head} ${formatNaira(excess)} more than was left was paid, and ${refundText}.` : head,
+    };
+  }
+  if (answer.status === 'FAILED' || answer.paystack === 'FAILED') {
+    return { tone: 'off', text: `The payment of ${paid} was not completed on Paystack, so nothing was taken. You can pay again.` };
+  }
+  return stillChecking
+    ? { tone: 'wait', text: `Waiting for Paystack to confirm your payment of ${paid}…` }
+    : {
+        tone: 'wait',
+        text: `Paystack has not confirmed your payment of ${paid} yet. If you paid, it shows here within a few minutes, and your owners are emailed.`,
+      };
+}
 
 const OBJECT_ID = /^[0-9a-f]{24}$/;
 
@@ -41,6 +86,7 @@ const NOTE_ON_CHARGES =
 export class Invoice {
   private readonly api = inject(InvoicesApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -50,7 +96,18 @@ export class Invoice {
   readonly failed = signal<string | null>(null);
   readonly missing = signal(false);
   readonly downloading = signal<'pdf' | 'csv' | null>(null);
+  /** Back from Paystack: what became of the payment. */
+  readonly returned = signal<IReturnNotice | null>(null);
   private id = '';
+  private recheck: Subscription | null = null;
+  /**
+   * Each request for the invoice takes a ticket, and an answer older than
+   * the one on screen is dropped: back from Paystack, the plain load can
+   * answer after the read-back that settled the payment, and would put the
+   * invoice back as it was before it.
+   */
+  private sent = 0;
+  private shown = 0;
 
   readonly naira = formatNaira;
   readonly signed = signedNaira;
@@ -77,12 +134,86 @@ export class Invoice {
     return !!invoice && invoice.status !== 'VOID' && invoice.balanceKobo > 0;
   });
   readonly canTell = computed(() => this.isOwner() && this.payable() && !this.openNotice());
+  readonly canPayOnline = computed(() => this.isOwner() && this.payable() && !!this.invoice()?.online?.available);
+  /** Why it cannot be paid online now, when the page does not say so already. */
+  readonly onlineClosed = computed(() => {
+    const invoice = this.invoice();
+    if (!invoice || !this.payable() || invoice.online?.available || this.openNotice()) return null;
+    return invoice.online?.reason ?? null;
+  });
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id = params.get('id') ?? '';
+      this.stopRecheck();
+      this.returned.set(null);
       this.load();
+      // Paystack sends the owner back with ?reference=… (and ?trxref=…).
+      const query = this.route.snapshot.queryParamMap;
+      const reference = query.get('reference') ?? query.get('trxref');
+      if (reference !== null || query.has('trxref')) this.forgetQuery();
+      if (reference && PAYMENT_REFERENCE.test(reference) && OBJECT_ID.test(this.id)) this.readBack(reference, RECHECKS);
     });
+    this.destroyRef.onDestroy(() => this.stopRecheck());
+  }
+
+  payOnline(): void {
+    const invoice = this.invoice();
+    if (!invoice || !this.canPayOnline()) return;
+    this.dialog
+      .open<PayDialog, IPayDialogData, IPayDialogResult>(PayDialog, {
+        data: { invoice },
+        autoFocus: 'first-tabbable',
+        width: '480px',
+        maxWidth: '96vw',
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        // The checkout had been paid already: read it back as after Paystack.
+        if (result?.paidReference) this.readBack(result.paidReference, RECHECKS);
+      });
+  }
+
+  /** Ask what became of a payment; ask again while Paystack has not said. */
+  private readBack(reference: string, left: number): void {
+    this.stopRecheck();
+    const id = this.id;
+    const ticket = ++this.sent;
+    this.api
+      .paymentReturn(id, reference)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (answer) => {
+          if (id !== this.id) return;
+          this.show(answer.invoice, ticket);
+          const waiting = answer.status === 'PENDING' && answer.paystack !== 'FAILED' && !answer.problem;
+          const again = waiting && left > 0;
+          this.returned.set(returnNotice(answer, again));
+          if (again) this.recheck = timer(RECHECK_MS).subscribe(() => this.readBack(reference, left - 1));
+        },
+        error: (err: unknown) => {
+          // Another invoice's reference, or one this partner never made: say nothing.
+          if (id !== this.id || (err instanceof HttpErrorResponse && err.status === 404)) return;
+          this.returned.set({ tone: 'wait', text: messageOf(err, 'The payment could not be checked just now. It shows here once Paystack confirms it.') });
+        },
+      });
+  }
+
+  private show(invoice: IInvoiceDetail, ticket: number): void {
+    if (ticket < this.shown) return;
+    this.shown = ticket;
+    this.invoice.set(invoice);
+  }
+
+  private stopRecheck(): void {
+    this.recheck?.unsubscribe();
+    this.recheck = null;
+  }
+
+  /** Take Paystack's ?reference= out of the address, so a reload does not ask again. */
+  private forgetQuery(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
   load(): void {
@@ -92,12 +223,17 @@ export class Invoice {
       this.missing.set(true);
       return;
     }
+    const id = this.id;
+    const ticket = ++this.sent;
     this.api
-      .detail(this.id)
+      .detail(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (invoice) => this.invoice.set(invoice),
+        next: (invoice) => {
+          if (id === this.id) this.show(invoice, ticket);
+        },
         error: (err: unknown) => {
+          if (id !== this.id) return;
           if (err instanceof HttpErrorResponse && err.status === 404) this.missing.set(true);
           else this.failed.set(messageOf(err, 'Please try again.'));
         },
@@ -130,7 +266,7 @@ export class Invoice {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((updated) => {
         if (!updated) return;
-        this.invoice.set(updated);
+        this.show(updated, ++this.sent);
         this.toast.success('Sent. Acheva confirms it once the money is in its account.');
       });
   }
