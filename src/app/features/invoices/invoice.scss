@@ -218,3 +218,15 @@
     width: 100%;
   }
 }
+
+/* Phone (2026-12-26): the balance at an app's size. */
+@media (width <= 999px) {
+  .in__balance {
+    font-size: 1.375rem;
+    font-weight: 600;
+  }
+
+  .in__sub {
+    margin: 16px 0 8px;
+  }
+}
