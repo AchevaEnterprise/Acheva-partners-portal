@@ -175,23 +175,19 @@
   }
 }
 
-/* "Forgot password?": a text action, so an outline button (the button rule). */
+/* "Forgot password?": a plain underlined link at the right, as on the staff
+   portal's sign-in (the user, 2026-12-26), not an outline button. */
 .login-form__forgot {
-  display: inline-flex;
-  align-items: center;
   align-self: flex-end;
-  min-height: 40px;
   margin-top: -8px;
-  padding: 6px 12px;
-  border: 1px solid #2793ff;
-  border-radius: 8px;
-  background: #fff;
-  color: #2793ff;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: oklch(70.7% 0.165 254.624); /* Tailwind's blue-400, the staff portal's */
   font-size: 0.875rem;
   font-weight: 400;
-  text-decoration: none;
-
-  &:hover { background: rgb(119 187 255 / 16%); }
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* Invite sign-up and the password pages (share this sheet). */
@@ -203,6 +199,8 @@
 
 /* Single-column on tablet/phone: hide the banner, show the inline logo. */
 @media (max-width: 900px) {
+  /* A whole fingertip on a phone, still a plain link. */
+  .login-form__forgot { display: inline-flex; align-items: center; min-height: 44px; }
   .login-shell { grid-template-columns: 1fr; }
   .login-banner { display: none; }
   .login-form__logo-md { display: flex; }
