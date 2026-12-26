@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { filter, Observable } from 'rxjs';
 
 export interface IConfirmData {
   title: string;
@@ -35,4 +36,12 @@ export interface IConfirmData {
 export class ConfirmDialog {
   readonly ref = inject(MatDialogRef<ConfirmDialog, boolean>);
   readonly data = inject<IConfirmData>(MAT_DIALOG_DATA);
+}
+
+/** Opens the confirm sheet and emits once, only if the user confirms. */
+export function confirmFirst(dialog: MatDialog, data: IConfirmData): Observable<true> {
+  return dialog
+    .open<ConfirmDialog, IConfirmData, boolean>(ConfirmDialog, { data, autoFocus: false })
+    .afterClosed()
+    .pipe(filter((confirmed): confirmed is true => confirmed === true));
 }

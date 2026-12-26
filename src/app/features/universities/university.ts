@@ -10,7 +10,7 @@ import { IFeature, IUniversity } from '../../core/models/partner.model';
 import { AuthService } from '../../core/services/auth.service';
 import { PartnerApiService } from '../../core/services/partner-api.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
+import { confirmFirst, ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Skeleton } from '../../shared/skeleton';
 import { goesWith, needsMet, waitingOn } from './feature-rules';
 
@@ -251,34 +251,55 @@ export class University implements OnInit {
     const features = this.catalogue()
       .map((feature) => feature.key)
       .filter((key) => this.chosen().has(key));
-    this.saving.set(true);
-    this.api
-      .setFeatures(school.id, features)
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: (updated) => {
-          this.adopt(updated);
-          this.toast.success(`${updated.name}'s features are saved.`);
-        },
-        error: (err: unknown) => {
-          if (errorCode(err) === 'FEATURES_REFUSED') {
-            const switchOff = errorBody(err)?.switchOff;
-            const names =
-              typeof switchOff === 'string'
-                ? switchOff
-                    .split(',')
-                    .map((key) => this.catalogue().find((feature) => feature.key === key)?.label ?? key)
-                    .join(', ')
-                : '';
-            this.toast.error(names ? `${messageOf(err, 'Those features do not fit together.')} (${names})` : messageOf(err, 'Those features do not fit together.'));
-            return;
-          }
-          if (err && (err as { status?: number }).status === 404) {
-            void this.router.navigate(['/universities']);
-          }
-          this.toast.error(messageOf(err, 'The features could not be saved. Please try again.'));
-        },
-      });
+    confirmFirst(this.dialog, this.saveConfirm(school.name)).subscribe(() => {
+      this.saving.set(true);
+      this.api
+        .setFeatures(school.id, features)
+        .pipe(finalize(() => this.saving.set(false)))
+        .subscribe({
+          next: (updated) => {
+            this.adopt(updated);
+            this.toast.success(`${updated.name}'s features are saved.`);
+          },
+          error: (err: unknown) => {
+            if (errorCode(err) === 'FEATURES_REFUSED') {
+              const switchOff = errorBody(err)?.switchOff;
+              const names =
+                typeof switchOff === 'string'
+                  ? switchOff
+                      .split(',')
+                      .map((key) => this.catalogue().find((feature) => feature.key === key)?.label ?? key)
+                      .join(', ')
+                  : '';
+              this.toast.error(names ? `${messageOf(err, 'Those features do not fit together.')} (${names})` : messageOf(err, 'Those features do not fit together.'));
+              return;
+            }
+            if (err && (err as { status?: number }).status === 404) {
+              void this.router.navigate(['/universities']);
+            }
+            this.toast.error(messageOf(err, 'The features could not be saved. Please try again.'));
+          },
+        });
+    });
+  }
+
+  /** Names what saving turns on and off, so the owner sees it before it applies. */
+  private saveConfirm(name: string): IConfirmData {
+    const saved = new Set(this.university()?.features ?? []);
+    const now = this.chosen();
+    const label = (key: string) => this.catalogue().find((feature) => feature.key === key)?.label ?? key;
+    const on = [...now].filter((key) => !saved.has(key)).map(label);
+    const off = [...saved].filter((key) => !now.has(key)).map(label);
+    const parts = [
+      on.length ? `Switching on: ${on.join(', ')}.` : '',
+      off.length ? `Switching off: ${off.join(', ')}.` : '',
+    ].filter(Boolean);
+    return {
+      title: `Save ${name}'s features?`,
+      message: `${parts.join(' ')} Its students and staff see the change straight away.`,
+      confirmLabel: 'Save',
+      destructive: off.length > 0 && on.length === 0,
+    };
   }
 
   private adopt(school: IUniversity): void {

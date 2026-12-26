@@ -135,7 +135,14 @@ const STEP_ROUTE: Record<string, string> = {
     .db__step--done .db__step-label { color: #6b7280; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (width <= 999px) {
-      .db__totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .db__totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+      .db__total { gap: 2px; padding: 12px; }
+      .db__value { font-size: 22px; font-weight: 600; }
+      .db__label { font-size: 12px; }
+      .db__grid { gap: 12px; }
+      .db__step { min-height: 44px; gap: 10px; }
+      .db__step-label { font-size: 13px; }
+      .db__tick { width: 20px; height: 20px; font-size: 11px; }
       .db__grid { grid-template-columns: 1fr; }
     }
   `,
