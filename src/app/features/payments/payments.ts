@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { debounceTime } from 'rxjs';
 import { DAY_FIRST_DATES, dayOf } from '../../core/day-first-date';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatCount, formatDateTime } from '../../core/format';
 import { IPaymentRow, IPaymentsPage, IPaymentsQuery, IPaystackStatus, PaymentKind, PaymentStatus } from '../../core/models/billing.model';
 import { IUniversity } from '../../core/models/partner.model';
@@ -366,6 +367,7 @@ export class Payments {
   readonly when = formatDateTime;
 
   constructor() {
+    keepFresh(() => this.load(true));
     this.partnerApi
       .universities()
       .pipe(takeUntilDestroyed())
@@ -446,20 +448,24 @@ export class Payments {
     this.showKeys.set(options.length > 1 || Boolean(this.filters.controls.key.value));
   }
 
-  load(): void {
+  load(quiet = false): void {
     const query = this.query();
     this.filtered.set(Boolean(query.from || query.to || query.school || query.session || query.status || query.key));
-    this.failed.set(null);
+    if (!quiet) this.failed.set(null);
     const request = ++this.request;
     this.api
       .payments(query)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          if (request === this.request) this.page.set(page);
+          if (request !== this.request) return;
+          this.failed.set(null);
+          this.page.set(page);
         },
         error: (err: unknown) => {
-          if (request === this.request) this.failed.set(messageOf(err, 'Please try again.'));
+          // A failed quiet reload leaves what is on screen.
+          if (request !== this.request || (quiet && this.page())) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
         },
       });
   }

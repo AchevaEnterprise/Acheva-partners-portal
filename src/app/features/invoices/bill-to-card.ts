@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatDateTime } from '../../core/format';
 import { IInvoiceDetailsAnswer } from '../../core/models/invoice.model';
 import { InvoicesApiService } from '../../core/services/invoices-api.service';
@@ -83,6 +85,7 @@ export class BillToCard {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
   readonly answer = signal<IInvoiceDetailsAnswer | null>(null);
   readonly failed = signal<string | null>(null);
@@ -90,16 +93,26 @@ export class BillToCard {
 
   constructor() {
     this.load();
+    keepFresh(() => this.load(true));
   }
 
-  load(): void {
-    this.failed.set(null);
-    this.api
+  load(quiet = false): void {
+    if (!quiet) this.failed.set(null);
+    // The newest answer wins.
+    this.request?.unsubscribe();
+    this.request = this.api
       .details()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (answer) => this.answer.set(answer),
-        error: (err: unknown) => this.failed.set(messageOf(err, 'The details could not be loaded.')),
+        next: (answer) => {
+          this.failed.set(null);
+          this.answer.set(answer);
+        },
+        error: (err: unknown) => {
+          // A failed quiet reload leaves what is on screen.
+          if (quiet && this.answer()) return;
+          this.failed.set(messageOf(err, 'The details could not be loaded.'));
+        },
       });
   }
 

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatSelectModule } from '@angular/material/select';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatCount } from '../../core/format';
 import { formatDay } from '../../core/day-first-date';
 import { ICountedStudent, ICounts, ICountsRow, IPage } from '../../core/models/billing.model';
@@ -233,6 +234,10 @@ export class CountsCard {
     ),
   );
 
+  constructor() {
+    keepFresh(() => this.loadStudents(true));
+  }
+
   isOpen(row: ICountsRow): boolean {
     const open = this.open();
     return !!open && open.school.id === row.school.id && open.session === row.session;
@@ -265,11 +270,13 @@ export class CountsCard {
     this.loadStudents();
   }
 
-  loadStudents(): void {
+  loadStudents(quiet = false): void {
     const row = this.open();
     if (!row) return;
-    this.students.set(null);
-    this.studentsFailed.set(null);
+    if (!quiet) {
+      this.students.set(null);
+      this.studentsFailed.set(null);
+    }
     const paid = this.paid();
     const request = ++this.request;
     this.api
@@ -277,10 +284,14 @@ export class CountsCard {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          if (request === this.request) this.students.set(page);
+          if (request !== this.request) return;
+          this.studentsFailed.set(null);
+          this.students.set(page);
         },
         error: (err: unknown) => {
-          if (request === this.request) this.studentsFailed.set(messageOf(err, 'Please try again.'));
+          // A failed quiet reload leaves the list on screen.
+          if (request !== this.request || (quiet && this.students())) return;
+          this.studentsFailed.set(messageOf(err, 'Please try again.'));
         },
       });
   }

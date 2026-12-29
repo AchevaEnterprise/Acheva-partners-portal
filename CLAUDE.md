@@ -139,6 +139,26 @@ be trying to hack us." Each item below is checked by the harness.
   self-hosted (`@fontsource-variable/rubik`); there is no analytics, CDN
   or third-party script. `robots.txt` and `noindex` keep it out of search.
 
+## Live updates (the user, 2026-12-29)
+
+Whatever is created, changed or deleted shows at once on the page that is
+open, with no reload.
+
+- `core/live-data.ts` + `core/interceptors/live.interceptor.ts`: every save
+  that goes through is announced, and each open page reads its own data
+  again. Coming back to the tab does the same, at most every 10 seconds.
+- **A new page calls `keepFresh(() => this.load(true))` in its constructor.**
+  Its quiet load shows no skeleton and no error message, and leaves what is
+  on screen when it fails. The newest request wins: cancel the one before.
+- **Don't call `load()` after a save.** The announcement does it, and only
+  after the server said yes: nothing is guessed on screen.
+- **What is being typed is never written over.** The brand form and a
+  university's switches are left alone while they differ from what is saved.
+- A write that changes nothing a page shows (signing in, a renewed session)
+  belongs in the interceptor's skip list. A dry run is skipped already.
+- Nothing is stored, so sign-out has nothing to clear.
+- It is a hand-kept copy per portal. **Change one, change all.**
+
 ## Testing
 
 The browser harness lives in the staff repo with the others:

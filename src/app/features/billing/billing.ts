@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatDateTime } from '../../core/format';
 import { IBillingOverview, IChargeHistoryRow, IChargePeriodView, IPaystackStatus } from '../../core/models/billing.model';
 import { formatNaira } from '../../core/naira';
@@ -41,6 +43,7 @@ export class Billing {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
   readonly auth = inject(AuthService);
 
   readonly overview = signal<IBillingOverview | null>(null);
@@ -56,16 +59,26 @@ export class Billing {
 
   constructor() {
     this.load();
+    keepFresh(() => this.load(true));
   }
 
-  load(): void {
-    this.failed.set(null);
-    this.api
+  load(quiet = false): void {
+    if (!quiet) this.failed.set(null);
+    // The newest answer wins.
+    this.request?.unsubscribe();
+    this.request = this.api
       .overview()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (overview) => this.overview.set(overview),
-        error: (err: unknown) => this.failed.set(messageOf(err, 'Please try again.')),
+        next: (overview) => {
+          this.failed.set(null);
+          this.overview.set(overview);
+        },
+        error: (err: unknown) => {
+          // A failed quiet reload leaves what is on screen.
+          if (quiet && this.overview()) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
+        },
       });
   }
 
@@ -99,17 +112,7 @@ export class Billing {
   paystackChanged(status: IPaystackStatus): void {
     const current = this.overview();
     if (current) this.overview.set({ ...current, paystack: status });
-    // A key connected or replaced changes where dues and school fees go.
-    this.api
-      .payouts()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (payouts) => {
-          const now = this.overview();
-          if (now) this.overview.set({ ...now, payouts });
-        },
-        error: () => undefined,
-      });
+    // Where dues and school fees go now comes with the reload after the save.
   }
 
   sideLabel(row: IChargeHistoryRow): string {

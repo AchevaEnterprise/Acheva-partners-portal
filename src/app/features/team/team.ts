@@ -3,8 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
-import { filter, finalize, Observable, switchMap } from 'rxjs';
+import { filter, finalize, Observable, Subscription, switchMap } from 'rxjs';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatDate, formatDateTime } from '../../core/format';
 import { ITeam, ITeamInvite, ITeamMember, TeamChange } from '../../core/models/partner.model';
 import { AuthService } from '../../core/services/auth.service';
@@ -59,6 +60,7 @@ export class Team {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
   readonly isOwner = this.auth.isOwner;
   readonly myId = computed(() => this.auth.account()?.id ?? '');
@@ -88,16 +90,26 @@ export class Team {
 
   constructor() {
     this.load();
+    keepFresh(() => this.load(true));
   }
 
-  load(): void {
-    this.failed.set(null);
-    this.api
+  load(quiet = false): void {
+    if (!quiet) this.failed.set(null);
+    // The newest answer wins.
+    this.request?.unsubscribe();
+    this.request = this.api
       .team()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (team) => this.team.set(team),
-        error: (err: unknown) => this.failed.set(messageOf(err, 'Please try again.')),
+        next: (team) => {
+          this.failed.set(null);
+          this.team.set(team);
+        },
+        error: (err: unknown) => {
+          // A failed quiet reload leaves what is on screen.
+          if (quiet && this.team()) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
+        },
       });
   }
 
@@ -120,7 +132,6 @@ export class Team {
         next: (sent) => {
           this.form.reset({ email: '', isOwner: false });
           this.toast.success(`Invite sent to ${sent.email}. The link works for 7 days.`);
-          this.load();
         },
         error: (err: unknown) => this.toast.error(messageOf(err, 'The invite could not be sent. Please try again.')),
       });
@@ -142,7 +153,6 @@ export class Team {
       .subscribe({
         next: () => {
           this.toast.success(`The invite to ${invite.email} is withdrawn.`);
-          this.load();
         },
         error: (err: unknown) => this.toast.error(messageOf(err, 'The invite could not be withdrawn.')),
       });
@@ -162,7 +172,6 @@ export class Team {
       .subscribe({
         next: () => {
           this.toast.success(`${name} ${text.done}`);
-          this.load();
         },
         error: (err: unknown) => this.toast.error(messageOf(err, 'That change could not be made.')),
       });

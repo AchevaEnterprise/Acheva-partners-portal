@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { formatDay } from '../../core/day-first-date';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatCount } from '../../core/format';
 import { invoiceChip, invoiceStatusText } from '../../core/invoice-format';
 import { IInvoiceListItem, IInvoicesPage, InvoiceStatusFilter } from '../../core/models/invoice.model';
@@ -59,6 +60,7 @@ export class Invoices {
   readonly statusText = invoiceStatusText;
 
   constructor() {
+    keepFresh(() => this.load(true));
     // The tab is in the address (?status=overdue), so a link in an email or
     // a reload lands on the same list.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -70,18 +72,22 @@ export class Invoices {
     });
   }
 
-  load(): void {
-    this.failed.set(null);
+  load(quiet = false): void {
+    if (!quiet) this.failed.set(null);
     const request = ++this.request;
     this.api
       .list({ status: this.filter(), page: this.pageNumber, limit: 25 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          if (request === this.request) this.page.set(page);
+          if (request !== this.request) return;
+          this.failed.set(null);
+          this.page.set(page);
         },
         error: (err: unknown) => {
-          if (request === this.request) this.failed.set(messageOf(err, 'Please try again.'));
+          // A failed quiet reload leaves what is on screen.
+          if (request !== this.request || (quiet && this.page())) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
         },
       });
   }

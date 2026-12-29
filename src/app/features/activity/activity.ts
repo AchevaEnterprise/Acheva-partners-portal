@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { IAuditEvent } from '../../core/models/partner.model';
 import { PartnerApiService } from '../../core/services/partner-api.service';
 import { ActivityList } from '../../shared/activity-list';
@@ -88,6 +89,7 @@ export class Activity {
 
   constructor() {
     this.choose('ALL');
+    keepFresh(() => this.load(true));
   }
 
   choose(who: Who): void {
@@ -95,6 +97,11 @@ export class Activity {
     this.events.set(null);
     this.next.set(null);
     this.failed.set(null);
+    this.load();
+  }
+
+  private load(quiet = false): void {
+    const who = this.who();
     const ask = ++this.ask;
     this.api
       .activity({ actor: who === 'ALL' ? null : who })
@@ -102,11 +109,16 @@ export class Activity {
       .subscribe({
         next: (page) => {
           if (ask !== this.ask) return;
+          this.failed.set(null);
+          // Nothing newer: the older events already opened stay on screen.
+          const newest = this.events()?.[0]?.id;
+          if (quiet && newest && newest === page.events[0]?.id) return;
           this.events.set([...page.events]);
           this.next.set(page.next);
         },
         error: (err: unknown) => {
-          if (ask === this.ask) this.failed.set(messageOf(err, 'Please try again.'));
+          if (ask !== this.ask || (quiet && this.events())) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
         },
       });
   }

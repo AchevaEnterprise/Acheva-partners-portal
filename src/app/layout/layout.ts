@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { keepFresh } from '../core/live-data';
 import { PartnerStatus } from '../core/models/partner.model';
 import { AuthService } from '../core/services/auth.service';
 import { ViewportService } from '../core/services/viewport';
@@ -72,6 +73,7 @@ export class Layout {
   constructor() {
     // The owner flag or the organisation's status may have changed since sign-in.
     this.auth.refreshAccount();
+    keepFresh(() => this.auth.refreshAccount());
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),
