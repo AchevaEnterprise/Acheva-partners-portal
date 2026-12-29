@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -6,13 +6,24 @@ import { filter } from 'rxjs';
 import { keepFresh } from '../core/live-data';
 import { PartnerStatus } from '../core/models/partner.model';
 import { AuthService } from '../core/services/auth.service';
+import { LiveStream } from '../core/services/live-stream';
 import { ViewportService } from '../core/services/viewport';
 import { MoreSheet } from './more-sheet';
 import { NAV, PHONE_TABS } from './nav';
 
 /** Pages below a list, with the list the phone's back arrow returns to. */
-const BELOW: readonly { readonly pattern: RegExp; readonly title: string; readonly list: string; readonly back: string }[] = [
-  { pattern: /^\/universities\/[^/]+$/, title: 'University', list: '/universities', back: 'Back to universities' },
+const BELOW: readonly {
+  readonly pattern: RegExp;
+  readonly title: string;
+  readonly list: string;
+  readonly back: string;
+}[] = [
+  {
+    pattern: /^\/universities\/[^/]+$/,
+    title: 'University',
+    list: '/universities',
+    back: 'Back to universities',
+  },
   { pattern: /^\/invoices\/[^/]+$/, title: 'Invoice', list: '/invoices', back: 'Back to invoices' },
 ];
 
@@ -74,6 +85,9 @@ export class Layout {
     // The owner flag or the organisation's status may have changed since sign-in.
     this.auth.refreshAccount();
     keepFresh(() => this.auth.refreshAccount());
+    const stream = inject(LiveStream);
+    stream.start();
+    inject(DestroyRef).onDestroy(() => stream.stop());
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),

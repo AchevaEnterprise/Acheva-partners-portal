@@ -1,9 +1,5 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import {
-  ApplicationConfig,
-  provideBrowserGlobalErrorListeners,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
@@ -19,6 +15,14 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
     // The payload interceptor is last, nearest the network: the others see plain data.
-    provideHttpClient(withInterceptors([errorInterceptor, authInterceptor, liveInterceptor, payloadInterceptor])),
+    provideHttpClient(
+      withInterceptors([
+        // First, so a save or a refresh counts once, after any renewed session.
+        liveInterceptor,
+        errorInterceptor,
+        authInterceptor,
+        payloadInterceptor,
+      ]),
+    ),
   ],
 };
