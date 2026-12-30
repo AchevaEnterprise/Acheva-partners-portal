@@ -6,6 +6,7 @@ import { filter, finalize, map, startWith } from 'rxjs';
 import { assetUrl } from '../../core/api-url';
 import { brandVariables, colourVerdicts, normaliseHex } from '../../core/brand-colours';
 import { errorBody, errorCode, messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatBytes, formatDateTime } from '../../core/format';
 import { BrandAsset, IBrandImage, IBrandingChange, IConsoleBranding, IColourVerdict } from '../../core/models/partner.model';
 import { AuthService } from '../../core/services/auth.service';
@@ -135,6 +136,7 @@ export class Branding {
 
   constructor() {
     this.load();
+    keepFresh(() => this.lookAgain());
     // The owner flag can change while the page is open (the account is
     // re-read from the API, or an owner makes this person a member): the
     // form follows it. The API refuses a member's change either way.
@@ -156,6 +158,22 @@ export class Branding {
       .subscribe({
         next: (branding) => this.adopt(branding, true),
         error: (err: unknown) => this.failed.set(messageOf(err, 'Please try again.')),
+      });
+  }
+
+  /** Takes a brand saved elsewhere, unless something is being typed or saved here. */
+  private lookAgain(): void {
+    this.api
+      .branding()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (branding) => {
+          const saved = this.saved();
+          if (!saved || branding.version <= saved.version) return;
+          if (this.dirty() || this.saving() || this.busyImage() || this.stale()) return;
+          this.adopt(branding, true);
+        },
+        error: () => undefined,
       });
   }
 

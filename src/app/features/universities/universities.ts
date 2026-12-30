@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatCount } from '../../core/format';
 import { IUniversity } from '../../core/models/partner.model';
 import { PartnerApiService } from '../../core/services/partner-api.service';
@@ -93,6 +95,7 @@ export class Universities {
   private readonly api = inject(PartnerApiService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
   readonly rows = signal<IUniversity[] | null>(null);
   readonly failed = signal<string | null>(null);
@@ -100,16 +103,26 @@ export class Universities {
 
   constructor() {
     this.load();
+    keepFresh(() => this.load(true));
   }
 
-  load(): void {
-    this.failed.set(null);
-    this.api
+  load(quiet = false): void {
+    if (!quiet) this.failed.set(null);
+    // The newest answer wins.
+    this.request?.unsubscribe();
+    this.request = this.api
       .universities()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (rows) => this.rows.set(rows),
-        error: (err: unknown) => this.failed.set(messageOf(err, 'Please try again.')),
+        next: (rows) => {
+          this.failed.set(null);
+          this.rows.set(rows);
+        },
+        error: (err: unknown) => {
+          // A failed quiet reload leaves what is on screen.
+          if (quiet && this.rows()) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
+        },
       });
   }
 

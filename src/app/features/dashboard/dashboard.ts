@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatCount } from '../../core/format';
 import { IOverview, ISetupStep } from '../../core/models/partner.model';
 import { PartnerApiService } from '../../core/services/partner-api.service';
@@ -150,6 +152,7 @@ const STEP_ROUTE: Record<string, string> = {
 export class Dashboard {
   private readonly api = inject(PartnerApiService);
   private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
   readonly overview = signal<IOverview | null>(null);
   readonly failed = signal<string | null>(null);
@@ -163,16 +166,26 @@ export class Dashboard {
 
   constructor() {
     this.load();
+    keepFresh(() => this.load(true));
   }
 
-  load(): void {
-    this.failed.set(null);
-    this.api
+  load(quiet = false): void {
+    if (!quiet) this.failed.set(null);
+    // The newest answer wins.
+    this.request?.unsubscribe();
+    this.request = this.api
       .overview()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (data) => this.overview.set(data),
-        error: (err: unknown) => this.failed.set(messageOf(err, 'Please try again.')),
+        next: (data) => {
+          this.failed.set(null);
+          this.overview.set(data);
+        },
+        error: (err: unknown) => {
+          // A failed quiet reload leaves what is on screen.
+          if (quiet && this.overview()) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
+        },
       });
   }
 

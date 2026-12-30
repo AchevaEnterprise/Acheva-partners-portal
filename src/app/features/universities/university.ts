@@ -3,8 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router, RouterLink } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, Subscription } from 'rxjs';
 import { errorBody, errorCode, messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatCount, formatDate } from '../../core/format';
 import { IFeature, IUniversity } from '../../core/models/partner.model';
 import { AuthService } from '../../core/services/auth.service';
@@ -154,6 +155,7 @@ export class University implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
   /** From the route (`withComponentInputBinding`). */
   readonly id = input.required<string>();
@@ -177,19 +179,33 @@ export class University implements OnInit {
   readonly count = formatCount;
   readonly day = formatDate;
 
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
+
   ngOnInit(): void {
     if (!OBJECT_ID.test(this.id())) {
       this.failed.set('There is no such university.');
       return;
     }
-    forkJoin({ school: this.api.university(this.id()), catalogue: this.api.features() })
+    this.load();
+  }
+
+  private load(quiet = false): void {
+    if (quiet && !this.university()) return;
+    this.request?.unsubscribe();
+    this.request = forkJoin({ school: this.api.university(this.id()), catalogue: this.api.features() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ school, catalogue }) => {
+          // Switches being chosen, or on their way, are not put back.
+          if (quiet && (this.dirty() || this.saving())) return;
           this.catalogue.set(catalogue);
           this.adopt(school);
         },
-        error: (err: unknown) => this.failed.set(messageOf(err, 'There is no such university.')),
+        error: (err: unknown) => {
+          if (!quiet) this.failed.set(messageOf(err, 'There is no such university.'));
+        },
       });
   }
 

@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, timer } from 'rxjs';
 import { formatDay } from '../../core/day-first-date';
 import { messageOf } from '../../core/errors';
+import { keepFresh } from '../../core/live-data';
 import { formatCount, formatDateTime } from '../../core/format';
 import { bytesOf, invoiceChip, invoiceStatusText, percentText, saveFile, signedNaira } from '../../core/invoice-format';
 import { IInvoiceDetail, IInvoiceNotice, IInvoiceParty, IInvoicePaymentReturn } from '../../core/models/invoice.model';
@@ -143,6 +144,7 @@ export class Invoice {
   });
 
   constructor() {
+    keepFresh(() => this.load(true));
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id = params.get('id') ?? '';
       this.stopRecheck();
@@ -216,9 +218,11 @@ export class Invoice {
     void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
-  load(): void {
-    this.failed.set(null);
-    this.missing.set(false);
+  load(quiet = false): void {
+    if (!quiet) {
+      this.failed.set(null);
+      this.missing.set(false);
+    }
     if (!OBJECT_ID.test(this.id)) {
       this.missing.set(true);
       return;
@@ -230,10 +234,14 @@ export class Invoice {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (invoice) => {
-          if (id === this.id) this.show(invoice, ticket);
+          if (id !== this.id) return;
+          this.failed.set(null);
+          this.missing.set(false);
+          this.show(invoice, ticket);
         },
         error: (err: unknown) => {
-          if (id !== this.id) return;
+          // A failed quiet reload leaves the invoice on screen.
+          if (id !== this.id || (quiet && this.invoice())) return;
           if (err instanceof HttpErrorResponse && err.status === 404) this.missing.set(true);
           else this.failed.set(messageOf(err, 'Please try again.'));
         },

@@ -14,7 +14,6 @@ import {
   IPaymentsPage,
   IPaymentsQuery,
   IPaystackStatus,
-  IPayoutsStatus,
   PaymentKind,
 } from '../models/billing.model';
 
@@ -55,11 +54,6 @@ export class BillingApiService {
 
   connectPaystack(secretKey: string): Observable<IPaystackStatus> {
     return this.data(this.http.put<IAPIResponse<IPaystackStatus>>(`${this.base}/paystack`, { secretKey }));
-  }
-
-  /** Where dues and school fees at the partner's universities are paid, and each payout account's subaccount. */
-  payouts(): Observable<IPayoutsStatus> {
-    return this.data(this.http.get<IAPIResponse<IPayoutsStatus>>(`${this.base}/payouts`));
   }
 
   counts(session?: string | null): Observable<ICounts> {

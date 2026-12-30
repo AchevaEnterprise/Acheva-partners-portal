@@ -225,7 +225,8 @@ export class AuthService {
   refreshAccount(): void {
     this.http.get<IAPIResponse<IPartnerAccount>>(`${API}/auth/partners/me`).subscribe({
       next: (resp) => {
-        if (resp.data?.accountType === 'PARTNER') this.remember(resp.data);
+        // Signed out while it was on its way: there is no account to keep.
+        if (resp.data?.accountType === 'PARTNER' && store.get(TOKEN_KEY)) this.remember(resp.data);
       },
       error: () => undefined,
     });
